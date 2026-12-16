@@ -11,7 +11,7 @@ async function loadWorkouts() {
   return { templates: await workouts.listTemplates(), session: await sessions.getActive() };
 }
 
-export function WorkoutBrowser({ showHistory = false }: { showHistory?: boolean }) {
+export function WorkoutBrowser() {
   const router = useRouter();
   const { data, failed, retry } = useWorkoutData(loadWorkouts);
   if (failed) {
@@ -25,13 +25,11 @@ export function WorkoutBrowser({ showHistory = false }: { showHistory?: boolean 
   return (
     <Screen>
       <StartWorkout active={data.session} templateId={active.length === 1 ? active[0].id : undefined} />
-      {showHistory && (
-        <ActionButton
-          label="Historia treningów"
-          variant="secondary"
-          onPress={() => router.navigate('/trening/historia')}
-        />
-      )}
+      <ActionButton
+        label="Historia treningów"
+        variant="secondary"
+        onPress={() => router.navigate('/trening/historia')}
+      />
       <Text accessibilityRole="header" style={ui.heading}>
         {active.length > 1 ? 'Wybierz trening' : 'Plan treningowy'}
       </Text>

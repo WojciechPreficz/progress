@@ -3,9 +3,9 @@ import { Alert, type ScrollView, Text, View } from 'react-native';
 
 import { sessions } from '../../db/database';
 import { formatKilograms, nextSetNumber, parseSetValues, type SessionExercise, type SessionSummary, type SetValues } from '../../domain/sessions';
-import { ActionButton, NumericField, Screen, ui } from '../ui';
+import { ActionButton, ActionError, NumericField, Screen, ui } from '../ui';
 import { ExercisePhoto, referenceFor } from './exercise-photos';
-import { SessionError, useSessionAction } from './session-actions';
+import { useSessionAction } from './session-actions';
 import { describeSet, resultUnit } from './session-display';
 
 type SetSelection = { entryId: string; number: number };
@@ -105,7 +105,7 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
         );
       })}
       {recorded === 0 && <Text style={ui.muted}>Zapisz co najmniej jedną serię, aby zakończyć trening.</Text>}
-      <SessionError message={close.error} />
+      <ActionError message={close.error} />
       <ActionButton
         disabled={busy || recorded === 0}
         label={recorded > 0 && recorded < planned ? 'Zakończ jako trening skrócony' : 'Zakończ trening'}
@@ -175,7 +175,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
         inputMode="numeric"
         editable={!busy}
       />
-      <SessionError message={inputError || error} />
+      <ActionError message={inputError || error} />
       <ActionButton label="Zapisz serię" disabled={busy} onPress={submit} />
       {onCancel && <ActionButton label="Zamknij edycję" variant="secondary" disabled={busy} onPress={onCancel} />}
     </View>

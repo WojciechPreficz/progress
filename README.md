@@ -163,3 +163,31 @@ Po ponownym uruchomieniu **Wznów trening** otwiera pierwszą niewykonaną seri�
 | Zapis i wznowienie | Rozpocznij trening, zapisz serię, wykonaj `adb shell am force-stop pl.wojtek.formarpg.dev` i otwórz aplikację. Wznów z ekranu „Dzisiaj”. Zapisana seria pozostaje widoczna, a formularz pokazuje pierwszą niewykonaną serię. |
 | Szybkie stuknięcia i podpowiedź | Stuknij szybko dwa razy w przyciski rozpoczęcia oraz zapisu serii. Powstaje jedna sesja i jeden zapis serii. Po ukończeniu sprawdź podpowiedź dla tego samego ćwiczenia i numeru serii. |
 | Historia i korekty | Zakończ trening jako skrócony, edytuj plan i sprawdź pierwotne dane w historii. Usuń wpis po potwierdzeniu i sprawdź zmniejszenie licznika tygodnia. Odrzucona sesja nie pojawia się w historii. |
+
+## Etap 4. Nawyki i ekran Dzisiaj
+
+W **Dzisiaj** można niezależnie odhaczyć Białko i Kreatynę. Aby poprawić wcześniejszy wpis, rozwiń odpowiednią datę w sekcji **Poprzednie 6 dni**. W **Ustawieniach** można zmienić nazwę nawyku i przełączyć jego widoczność. Po ponownym włączeniu historia jest nadal dostępna.
+
+Licznik na ekranie **Dzisiaj** obejmuje ukończone sesje z bieżącego tygodnia, od poniedziałku do niedzieli według daty lokalnej. Druga sesja oznacza osiągnięcie celu tygodnia. Przycisk otwiera edytor planu, rozpoczyna trening, prowadzi do wyboru planu albo wznawia sesję, zależnie od bieżącego stanu.
+
+### Weryfikacja etapu 4
+
+Przed poleceniami Expo w środowisku testowym ustawiono `$env:EXPO_NO_TELEMETRY = '1'`. Do kompilacji użyto lokalnego JDK i Android SDK z sekcji „Uruchomienie na telefonie przez USB”.
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 17/17. Testy obejmują równoległy zapis nawyków, cofnięcie wpisu dla konkretnej daty, zachowanie historii po restarcie i ponownym włączeniu nawyku, granicę tygodnia i zmianę czasu. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-4-export` | Pakiet Hermes dla Androida i komplet 13 zdjęć. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --offline --console=plain` | `BUILD SUCCESSFUL`. |
+| `adb devices -l` | Lista urządzeń była pusta. |
+
+### Testy etapu 4 na telefonie do potwierdzenia
+
+| Test | Oczekiwany wynik |
+| --- | --- |
+| Zapis, restart i korekta | Odhacz oba nawyki, zamknij i ponownie uruchom aplikację. Oba są odhaczone. Cofnij jeden z nich i popraw wpis z wcześniejszego dnia. Pozostałe wartości się nie zmieniają. |
+| Ustawienia nawyku | Zmień nazwę odhaczonego nawyku, ukryj go i ponownie włącz. Po powrocie do „Dzisiaj” widnieje nowa nazwa i dotychczasowe wpisy. |
+| Północ i granica tygodnia | Na urządzeniu testowym ustaw niedzielę tuż przed północą i pozostaw otwarte „Dzisiaj”. Po północy ekran pokazuje poniedziałek, nowy licznik tygodnia i poniedziałkowe odhaczenia. Niedzielny wpis nadal można poprawić. |
+| Akcja i licznik treningu | Sprawdź akcję bez aktywnych planów, z jednym planem, z kilkoma planami oraz z sesją w toku. Ukończ lub usuń sesję i wróć do „Dzisiaj”. Licznik uwzględnia zmianę. |

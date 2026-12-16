@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { getLocalDate, getLocalWeekRange } from '../src/domain/dates.ts';
+import { getLocalDate, getLocalWeekRange, getRecentLocalDates, millisecondsUntilNextLocalDay } from '../src/domain/dates.ts';
 
 process.env.TZ = 'Europe/Warsaw';
 
@@ -51,4 +51,17 @@ test('tydzień zachowuje tę samą niedzielę przy powrocie do czasu zimowego', 
       end: '2026-10-25',
     });
   }
+});
+
+test('historia obejmuje dziś i sześć poprzednich lokalnych dat przez zmianę czasu', () => {
+  assert.deepEqual(getRecentLocalDates(new Date(2026, 2, 30, 0, 15), 7), [
+    '2026-03-30', '2026-03-29', '2026-03-28', '2026-03-27', '2026-03-26', '2026-03-25', '2026-03-24',
+  ]);
+});
+
+test('odświeżanie o północy uwzględnia krótszą i dłuższą dobę', () => {
+  const hour = 60 * 60 * 1000;
+  assert.equal(millisecondsUntilNextLocalDay(new Date(2026, 2, 29, 0, 0)), 23 * hour);
+  assert.equal(millisecondsUntilNextLocalDay(new Date(2026, 9, 25, 0, 0)), 25 * hour);
+  assert.equal(millisecondsUntilNextLocalDay(new Date(2026, 11, 13, 23, 59, 59, 999)), 1);
 });

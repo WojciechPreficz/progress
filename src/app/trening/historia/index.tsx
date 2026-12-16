@@ -2,15 +2,14 @@ import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { sessions } from '../../../db/database';
-import { getLocalWeekRange } from '../../../domain/dates';
+import { formatLocalDate, getLocalWeekRange } from '../../../domain/dates';
 import { AppStatus } from '../../../features/app-status';
 import { ActionButton, Screen, ui } from '../../../features/ui';
-import { formatCompletionDate } from '../../../features/workouts/session-display';
 import { useWorkoutData } from '../../../features/workouts/use-workout-data';
 
 export default function WorkoutHistoryRoute() {
   const router = useRouter();
-  const { data, failed, retry } = useWorkoutData(sessions.listCompleted);
+  const { data, failed, retry } = useWorkoutData(sessions.listCompleted, true);
   if (failed) {
     return <AppStatus title="Nie udało się wczytać historii" onRetry={retry} />;
   }
@@ -27,9 +26,9 @@ export default function WorkoutHistoryRoute() {
       {data.map(({ id, name, completedDate, isShort }) => (
         <View key={id} style={ui.card}>
           <Text accessibilityRole="header" style={ui.label}>{name}</Text>
-          <Text style={ui.muted}>{formatCompletionDate(completedDate)}{isShort ? ' · Trening skrócony' : ''}</Text>
+          <Text style={ui.muted}>{formatLocalDate(completedDate)}{isShort ? ' · Trening skrócony' : ''}</Text>
           <ActionButton
-            accessibilityLabel={`Zobacz zapis treningu ${name}, ${formatCompletionDate(completedDate)}`}
+            accessibilityLabel={`Zobacz zapis treningu ${name}, ${formatLocalDate(completedDate)}`}
             label="Zobacz zapis treningu"
             variant="secondary"
             onPress={() => router.navigate({ pathname: '/trening/historia/[id]', params: { id } })}

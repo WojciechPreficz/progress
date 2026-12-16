@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import { createDatabase } from '../src/db/connection.ts';
+import { createHabitRepository } from '../src/db/habits.ts';
 import { createSessionRepository } from '../src/db/sessions.ts';
 import { createWorkoutRepository } from '../src/db/workouts.ts';
 import { getLocalDate } from '../src/domain/dates.ts';
@@ -101,6 +102,95 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki'
     );
   } finally {
     await second.closeAsync();
+  }
+});
+
+test('odhaczenia nie duplikują się, a cofnięcie dotyczy tylko wybranego nawyku i daty', async (context) => {
+  const connection = openTestDatabase(databaseFile(context));
+  try {
+    const habits = createHabitRepository(createDatabase(async () => connection));
+    const today = '2026-12-16';
+    const yesterday = '2026-12-15';
+    await Promise.all([
+      habits.setDone('protein', today, true),
+      habits.setDone('protein', today, true),
+      habits.setDone('creatine', today, true),
+      habits.setDone('protein', yesterday, true),
+    ]);
+    assert.equal((await habits.listLogs(today, today)).length, 2);
+    await habits.setDone('protein', today, false);
+    await habits.setDone('protein', today, false);
+    await assert.rejects(habits.setDone('protein', '2026-02-30', true), /Nieprawidłowa data/);
+    assert.deepEqual((await habits.listLogs(today, today)).map((row) => ({ ...row })), [
+      { habitId: 'creatine', localDate: today },
+    ]);
+    assert.deepEqual((await habits.listLogs(yesterday, yesterday)).map((row) => ({ ...row })), [
+      { habitId: 'protein', localDate: yesterday },
+    ]);
+    assert.deepEqual(await habits.listLogs('2026-12-17', '2026-12-17'), []);
+  } finally {
+    await connection.closeAsync();
+  }
+});
+
+test('zmiana nazwy i ukrycie zachowują identyfikator oraz wpis nawyku po restarcie', async (context) => {
+  const file = databaseFile(context);
+  const first = openTestDatabase(file);
+  const date = '2026-12-15';
+  try {
+    const habits = createHabitRepository(createDatabase(async () => first));
+    await habits.setDone('protein', date, true);
+    await assert.rejects(habits.setLabel('protein', '  '), /Nazwa nawyku jest wymagana/);
+    await habits.setLabel('protein', "  Białko po treningu 'A'  ");
+    await habits.setActive('protein', false);
+  } finally {
+    await first.closeAsync();
+  }
+  const reopened = openTestDatabase(file);
+  try {
+    const habits = createHabitRepository(createDatabase(async () => reopened));
+    assert.deepEqual(await habits.list(), [
+      { id: 'protein', label: "Białko po treningu 'A'", isActive: false },
+      { id: 'creatine', label: 'Kreatyna', isActive: true },
+    ]);
+    await habits.setActive('protein', true);
+    assert.equal((await habits.list()).find(({ id }) => id === 'protein').isActive, true);
+    assert.deepEqual((await habits.listLogs(date, date)).map((row) => ({ ...row })), [
+      { habitId: 'protein', localDate: date },
+    ]);
+  } finally {
+    await reopened.closeAsync();
+  }
+});
+
+test('licznik tygodnia zalicza pełne i skrócone sesje według zapisanej daty lokalnej', async (context) => {
+  const connection = openTestDatabase(databaseFile(context));
+  try {
+    const database = createDatabase(async () => connection);
+    const sessions = createSessionRepository(database);
+    await database.transaction(async (db) => {
+      for (const [id, status, date, isShort] of [
+        ['monday', 'completed', '2026-12-07', 0],
+        ['sunday-short', 'completed', '2026-12-13', 1],
+        ['discarded', 'discarded', null, 0],
+        ['in-progress', 'in_progress', null, 0],
+      ]) {
+        await db.runAsync(`
+          INSERT INTO workout_sessions (id, template_id, template_name_snapshot, started_at_utc,
+            finished_at_utc, completed_local_date, status, is_short)
+          VALUES (?, 'fbw-a', 'FBW A', '2026-12-07T10:00:00Z', ?, ?, ?, ?)
+        `, [id, date && `${date}T11:00:00Z`, date, status, isShort]);
+      }
+    });
+
+    const sunday = new Date(2026, 11, 13, 23, 59);
+    const monday = new Date(2026, 11, 14);
+    assert.equal(await sessions.countCompletedThisWeek(sunday), 2);
+    assert.equal(await sessions.countCompletedThisWeek(monday), 0);
+    await sessions.deleteCompleted('sunday-short');
+    assert.equal(await sessions.countCompletedThisWeek(sunday), 1);
+  } finally {
+    await connection.closeAsync();
   }
 });
 

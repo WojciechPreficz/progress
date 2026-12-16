@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { getLocalDate } from '../domain/dates.ts';
+import { getLocalDate, getLocalWeekRange } from '../domain/dates.ts';
 import type { CompletedSessionSummary, SessionExercise, SessionSummary, SetValues, WorkoutSet } from '../domain/sessions.ts';
 import type { TargetUnit } from '../domain/workouts.ts';
 import type { createDatabase } from './connection.ts';
@@ -81,6 +81,15 @@ export function createSessionRepository(database: ReturnType<typeof createDataba
     listCompleted: () => database.read((db) => db.getAllAsync<CompletedSessionSummary>(`
       ${historyQuery} ORDER BY finished_at_utc DESC, id DESC
     `)),
+
+    countCompletedThisWeek: (date: Date) => database.read(async (db) => {
+      const { start, end } = getLocalWeekRange(date);
+      const result = await db.getFirstAsync<{ count: number }>(`
+        SELECT COUNT(*) AS count FROM workout_sessions
+        WHERE status = 'completed' AND completed_local_date BETWEEN ? AND ?
+      `, [start, end]);
+      return result?.count ?? 0;
+    }),
 
     getCompleted: (id: string) => database.read(async (db) => {
       const session = await db.getFirstAsync<CompletedSessionSummary>(`${historyQuery} AND id = ?`, [id]);

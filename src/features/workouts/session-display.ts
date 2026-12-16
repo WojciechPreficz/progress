@@ -11,7 +11,3 @@ export function resultUnit(exercise: Exercise): string {
 export function describeSet(set: SetValues, exercise: Exercise): string {
   return `${formatKilograms(set.weightG)} kg · ${set.result} ${resultUnit(exercise)}`;
 }
-
-export function formatCompletionDate(date: string): string {
-  return date.split('-').reverse().join('.');
-}

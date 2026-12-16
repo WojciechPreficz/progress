@@ -3,10 +3,11 @@ import { useCallback } from 'react';
 import { Alert, Text, View } from 'react-native';
 
 import { sessions } from '../../../db/database';
+import { formatLocalDate } from '../../../domain/dates';
 import { AppStatus } from '../../../features/app-status';
-import { ActionButton, Screen, ui } from '../../../features/ui';
-import { SessionError, useSessionAction } from '../../../features/workouts/session-actions';
-import { describeSet, formatCompletionDate } from '../../../features/workouts/session-display';
+import { ActionButton, ActionError, Screen, ui } from '../../../features/ui';
+import { useSessionAction } from '../../../features/workouts/session-actions';
+import { describeSet } from '../../../features/workouts/session-display';
 import { useWorkoutData } from '../../../features/workouts/use-workout-data';
 
 export default function CompletedWorkoutRoute() {
@@ -54,7 +55,7 @@ function CompletedWorkout({ id }: { id: string }) {
   return (
     <Screen>
       <Stack.Screen options={{ title: session.name }} />
-      <Text style={ui.body}>{formatCompletionDate(session.completedDate)}{session.isShort ? ' · Trening skrócony' : ''}</Text>
+      <Text style={ui.body}>{formatLocalDate(session.completedDate)}{session.isShort ? ' · Trening skrócony' : ''}</Text>
       {session.exercises.map(({ id: exerciseId, exercise, recordedSets }) => (
         <View key={exerciseId} style={ui.card}>
           <Text accessibilityRole="header" style={ui.label}>{exercise.name}</Text>
@@ -65,7 +66,7 @@ function CompletedWorkout({ id }: { id: string }) {
         </View>
       ))}
       <ActionButton label="Historia treningów" variant="secondary" disabled={action.busy} onPress={openHistory} />
-      <SessionError message={action.error} />
+      <ActionError message={action.error} />
       <ActionButton label="Usuń wpis z historii" variant="danger" disabled={action.busy} onPress={deleteSession} />
     </Screen>
   );

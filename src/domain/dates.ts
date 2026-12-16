@@ -5,6 +5,26 @@ export function getLocalDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function formatLocalDate(date: string): string {
+  return date.split('-').reverse().join('.');
+}
+
+export function getRecentLocalDates(date: Date, count: number): string[] {
+  const day = new Date(date);
+  day.setHours(12, 0, 0, 0);
+  return Array.from({ length: count }, () => {
+    const localDate = getLocalDate(day);
+    day.setDate(day.getDate() - 1);
+    return localDate;
+  });
+}
+
+export function millisecondsUntilNextLocalDay(date: Date): number {
+  const nextDay = new Date(date);
+  nextDay.setHours(24, 0, 0, 0);
+  return nextDay.getTime() - date.getTime();
+}
+
 export function getLocalWeekRange(date: Date): { start: string; end: string } {
   const monday = new Date(date);
   const daysSinceMonday = (monday.getDay() + 6) % 7;

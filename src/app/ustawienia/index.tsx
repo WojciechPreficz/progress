@@ -1,16 +1,17 @@
 import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
-import { listHabits, workouts } from '../../db/database';
+import { habits, workouts } from '../../db/database';
 import { AppStatus } from '../../features/app-status';
+import { HabitSettings } from '../../features/habits/habit-settings';
 import { ActionButton, Screen, ui } from '../../features/ui';
 import { useWorkoutData } from '../../features/workouts/use-workout-data';
 
-const loadSettings = () => Promise.all([workouts.listTemplates(), listHabits()]);
+const loadSettings = () => Promise.all([workouts.listTemplates(), habits.list()]);
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { data, failed, retry } = useWorkoutData(loadSettings);
+  const { data, failed, refresh, retry } = useWorkoutData(loadSettings);
 
   if (failed) {
     return <AppStatus title="Nie udało się wczytać ustawień" onRetry={retry} />;
@@ -19,7 +20,7 @@ export default function SettingsScreen() {
     return <AppStatus title="Wczytywanie ustawień…" />;
   }
 
-  const [templates, habits] = data;
+  const [templates, habitList] = data;
   const active = templates.filter((template) => !template.archivedAt);
   const archived = templates.filter((template) => template.archivedAt);
 
@@ -45,10 +46,8 @@ export default function SettingsScreen() {
           {archived.map((template) => <Text key={template.id} style={ui.muted}>{template.name}</Text>)}
         </View>
       )}
-      <View style={ui.card}>
-        <Text accessibilityRole="header" style={ui.label}>Nawyki</Text>
-        {habits.map((habit) => <Text key={habit.id} style={ui.body}>{habit.label}</Text>)}
-      </View>
+      <Text accessibilityRole="header" style={ui.heading}>Nawyki</Text>
+      {habitList.map((habit) => <HabitSettings key={habit.id} habit={habit} refresh={refresh} />)}
     </Screen>
   );
 }

@@ -25,6 +25,10 @@ export function Screen({ children, ref }: PropsWithChildren<Pick<ComponentProps<
   );
 }
 
+export function ActionError({ message }: { message: string }) {
+  return message ? <Text accessibilityLiveRegion="polite" style={ui.error}>{message}</Text> : null;
+}
+
 type NumericFieldProps = Pick<TextInputProps, 'value' | 'onChangeText' | 'editable'> & {
   label: string;
   inputMode: 'decimal' | 'numeric';
@@ -88,6 +92,7 @@ export const ui = StyleSheet.create({
   heading: { color: colors.text, fontSize: 24, fontWeight: '700' },
   body: { color: colors.text, fontSize: 17, lineHeight: 24 },
   muted: { color: colors.muted, fontSize: 15, lineHeight: 21 },
+  error: { color: colors.danger },
   field: { gap: 8 },
   label: { color: colors.text, fontSize: 16, fontWeight: '600' },
   input: {

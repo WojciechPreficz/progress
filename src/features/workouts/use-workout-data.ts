@@ -2,13 +2,16 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-export function useWorkoutData<T>(load: () => Promise<T>) {
+import { millisecondsUntilNextLocalDay } from '../../domain/dates';
+
+export function useWorkoutData<T>(load: () => Promise<T>, watchLocalDay = false) {
   const [state, setState] = useState<{ data?: T; failed?: boolean }>({});
   const refreshOnRetry = useRef<(() => Promise<void>) | null>(null);
 
   useFocusEffect(useCallback(() => {
     let active = true;
     let request = 0;
+    let midnightTimer: ReturnType<typeof setTimeout> | undefined;
     function refresh() {
       const current = ++request;
       return load().then(
@@ -19,26 +22,39 @@ export function useWorkoutData<T>(load: () => Promise<T>) {
         },
         (error: unknown) => {
           if (active && current === request) {
-            console.error('Nie udało się odczytać danych treningowych.', error);
+            console.error('Nie udało się odczytać danych.', error);
             setState((previous) => ({ data: previous.data, failed: true }));
           }
         },
       );
     }
 
+    function scheduleMidnightRefresh() {
+      clearTimeout(midnightTimer);
+      if (watchLocalDay) {
+        midnightTimer = setTimeout(() => {
+          void refresh();
+          scheduleMidnightRefresh();
+        }, millisecondsUntilNextLocalDay(new Date()));
+      }
+    }
+
     refreshOnRetry.current = refresh;
     void refresh();
+    scheduleMidnightRefresh();
     const subscription = AppState.addEventListener('change', (status) => {
       if (status === 'active') {
         void refresh();
+        scheduleMidnightRefresh();
       }
     });
     return () => {
       active = false;
       refreshOnRetry.current = null;
+      clearTimeout(midnightTimer);
       subscription.remove();
     };
-  }, [load]));
+  }, [load, watchLocalDay]));
 
   return {
     ...state,
