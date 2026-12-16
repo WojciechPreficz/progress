@@ -1,5 +1,5 @@
-import type { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import type { ComponentProps, PropsWithChildren } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 export const colors = {
   background: '#F6F8F5',
@@ -9,11 +9,13 @@ export const colors = {
   accent: '#1C6247',
   selected: '#E1F0E7',
   outline: '#687C6F',
+  danger: '#A12A28',
 };
 
-export function Screen({ children }: PropsWithChildren) {
+export function Screen({ children, ref }: PropsWithChildren<Pick<ComponentProps<typeof ScrollView>, 'ref'>>) {
   return (
     <ScrollView
+      ref={ref}
       keyboardShouldPersistTaps="handled"
       style={ui.screen}
       contentContainerStyle={ui.content}
@@ -23,17 +25,18 @@ export function Screen({ children }: PropsWithChildren) {
   );
 }
 
-type NumericFieldProps = Pick<TextInputProps, 'value' | 'onChangeText'> & {
+type NumericFieldProps = Pick<TextInputProps, 'value' | 'onChangeText' | 'editable'> & {
   label: string;
   inputMode: 'decimal' | 'numeric';
 };
 
-export function NumericField({ label, inputMode, value, onChangeText }: NumericFieldProps) {
+export function NumericField({ label, inputMode, value, onChangeText, editable }: NumericFieldProps) {
   return (
     <View style={ui.field}>
       <Text style={ui.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
+        editable={editable}
         inputMode={inputMode}
         onChangeText={onChangeText}
         selectTextOnFocus
@@ -44,11 +47,47 @@ export function NumericField({ label, inputMode, value, onChangeText }: NumericF
   );
 }
 
+type ActionButtonProps = {
+  label: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
+  accessibilityLabel?: string;
+};
+
+export function ActionButton({
+  label, onPress, variant = 'primary', disabled = false, accessibilityLabel,
+}: ActionButtonProps) {
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        ui.button,
+        variant === 'primary' ? ui.primaryButton : ui.secondaryButton,
+        (pressed || disabled) && ui.faded,
+      ]}
+    >
+      <Text style={[
+        ui.buttonLabel,
+        variant === 'primary' && ui.primaryLabel,
+        variant === 'danger' && ui.dangerLabel,
+      ]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, gap: 16 },
   heading: { color: colors.text, fontSize: 24, fontWeight: '700' },
   body: { color: colors.text, fontSize: 17, lineHeight: 24 },
+  muted: { color: colors.muted, fontSize: 15, lineHeight: 21 },
   field: { gap: 8 },
   label: { color: colors.text, fontSize: 16, fontWeight: '600' },
   input: {
@@ -61,4 +100,15 @@ export const ui = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
   },
+  card: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 12 },
+  button: {
+    minHeight: 48, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  primaryButton: { backgroundColor: colors.accent },
+  secondaryButton: { backgroundColor: colors.selected },
+  buttonLabel: { color: colors.accent, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  primaryLabel: { color: colors.surface },
+  dangerLabel: { color: colors.danger },
+  faded: { opacity: 0.55 },
 });

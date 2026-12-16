@@ -50,8 +50,8 @@ W tabeli pominięto standardowe klucze główne `id`. Użyj trwałych identyfika
 | `exercises` | `name`, `archived_at`. Wspólny identyfikator ćwiczenia pozwala porównać sesje z różnych wariantów. |
 | `template_exercises` | FK do planu i ćwiczenia, `position`, `target_sets`, `reps_min`, `reps_max`. Zmiana kolejności i treści planu to jedna transakcja. |
 | `workout_sessions` | FK do planu, `template_name_snapshot`, `started_at_utc`, opcjonalne `finished_at_utc` i `completed_local_date`, status `in_progress / completed / discarded`, znacznik skróconej sesji. Częściowy indeks unikalny dopuszcza tylko jedną sesję w toku. |
-| `session_exercises` | FK do sesji i ćwiczenia, kopia nazwy, pozycji, liczby serii i zakresu powtórzeń z planu w chwili startu. |
-| `workout_sets` | FK do ćwiczenia w sesji, `set_no`, `weight_g`, `reps`. Unikalność `(session_exercise_id, set_no)`. Zapis serii aktualizuje jej rekord. |
+| `session_exercises` | FK do sesji i ćwiczenia. Kopia nazwy, pozycji, liczby serii, zakresu celu i jednostki (`reps` lub `seconds`) w chwili startu. |
+| `workout_sets` | FK do ćwiczenia w sesji, `set_no`, `weight_g` i `result` w powtórzeniach lub sekundach według jednostki ćwiczenia. Unikalność `(session_exercise_id, set_no)`. Zapis serii aktualizuje jej rekord. |
 | `habits` i `habit_logs` | Dwa stałe identyfikatory nawyków, etykiety i znacznik aktywności. Log zawiera FK i datę lokalną z unikalnością `(habit_id, local_date)`. Istnienie wpisu oznacza wykonanie. |
 | `body_measurements` | `local_date` z unikalnością oraz `weight_g`. |
 | `settings` | Jeden rekord z wybranymi dniami i lokalną godziną treningu, godziną nawyków oraz przełącznikami obu przypomnień. Identyfikatory systemowych powiadomień nie wchodzą do kopii. |

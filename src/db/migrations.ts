@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { starterWorkouts } from './starter-workouts.ts';
+
 type Migration = (db: SQLiteDatabase) => Promise<void>;
 
 const migrations: readonly Migration[] = [
@@ -102,6 +104,47 @@ const migrations: readonly Migration[] = [
       'INSERT INTO habits (id, label) VALUES (?, ?), (?, ?)',
       ['protein', 'Białko', 'creatine', 'Kreatyna'],
     );
+  },
+  async (db) => {
+    await db.execAsync(`
+      ALTER TABLE exercises ADD COLUMN target_unit TEXT NOT NULL DEFAULT 'reps'
+        CHECK (target_unit IN ('reps', 'seconds'));
+      ALTER TABLE template_exercises RENAME COLUMN reps_min TO target_min;
+      ALTER TABLE template_exercises RENAME COLUMN reps_max TO target_max;
+    `);
+
+    for (const template of starterWorkouts) {
+      await db.runAsync('INSERT INTO workout_templates (id, name) VALUES (?, ?)', [
+        template.id, template.name,
+      ]);
+      for (const [position, exercise] of template.exercises.entries()) {
+        await db.runAsync('INSERT INTO exercises (id, name, target_unit) VALUES (?, ?, ?)', [
+          exercise.id, exercise.name, exercise.unit ?? 'reps',
+        ]);
+        await db.runAsync(
+          `INSERT INTO template_exercises
+             (id, template_id, exercise_id, position, target_sets, target_min, target_max)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [`${template.id}-${exercise.id}`, template.id, exercise.id, position, 2, exercise.min, exercise.max],
+        );
+      }
+    }
+  },
+  async (db) => {
+    await db.execAsync(`
+      ALTER TABLE session_exercises RENAME COLUMN reps_min TO target_min;
+      ALTER TABLE session_exercises RENAME COLUMN reps_max TO target_max;
+      ALTER TABLE session_exercises ADD COLUMN target_unit TEXT NOT NULL DEFAULT 'reps'
+        CHECK (target_unit IN ('reps', 'seconds'));
+      UPDATE session_exercises
+        SET target_unit = (SELECT target_unit FROM exercises WHERE id = session_exercises.exercise_id);
+      ALTER TABLE workout_sets RENAME COLUMN reps TO result;
+
+      CREATE INDEX completed_sessions_by_finish
+        ON workout_sessions (finished_at_utc DESC, id DESC) WHERE status = 'completed';
+      CREATE INDEX session_exercises_by_exercise
+        ON session_exercises (exercise_id, session_id, position);
+    `);
   },
 ];
 

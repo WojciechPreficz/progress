@@ -1,6 +1,6 @@
 # Forma RPG
 
-Projekt osobistej aplikacji na Androida do treningów z hantlami i śledzenia nawyków. Po etapie 1 aplikacja otwiera lokalną bazę SQLite i udostępnia zakładki Dzisiaj, Trening, Postać i Ustawienia. [Plan implementacji](docs/plan-implementacji-android.md)
+Projekt osobistej aplikacji na Androida do treningów z hantlami i śledzenia nawyków. Aplikacja używa lokalnej bazy SQLite i udostępnia zakładki Dzisiaj, Trening, Postać i Ustawienia. Można edytować plany FBW A i B, zapisywać serie i przeglądać historię ukończonych treningów. [Plan implementacji](docs/plan-implementacji-android.md)
 
 ## Środowisko
 
@@ -111,5 +111,55 @@ Po podłączeniu i autoryzacji telefonu uruchom `npx.cmd expo run:android --devi
 | --- | --- | --- |
 | Pierwszy start na świeżej instalacji debug | Otwiera się „Dzisiaj”. W „Ustawieniach” są dokładnie dwa nawyki, „Białko” i „Kreatyna”. Polecenie `adb shell run-as pl.wojtek.formarpg.dev ls files/SQLite` pokazuje plik `forma-rpg.db`. | Do potwierdzenia |
 | Wymuszone zamknięcie i ponowny start | Po `adb shell am force-stop pl.wojtek.formarpg.dev` otwórz aplikację z ekranu głównego. W „Ustawieniach” nadal są te same dwa nawyki, po jednym wpisie każdego. | Do potwierdzenia |
-| Nawigacja, orientacja i pola treningowe | Sprawdź cztery polskie zakładki. Po obróceniu telefonu aplikacja pozostaje w pionie. Pola „kg na hantel” i „Powtórzenia” otwierają odpowiednio klawiaturę dziesiętną i całkowitą. | Do potwierdzenia |
-| Błąd otwarcia bazy | W instalacji debug z osobną bazą testową ustaw `PRAGMA user_version = 2` i uruchom aplikację. Pojawia się ekran błędu z przyciskiem „Spróbuj ponownie”, a aplikacja zachowuje plik bazy. | Do potwierdzenia |
+| Nawigacja i orientacja | Sprawdź cztery polskie zakładki. Po obróceniu telefonu aplikacja pozostaje w pionie. | Do potwierdzenia |
+| Błąd otwarcia bazy | W instalacji debug z osobną bazą testową ustaw `PRAGMA user_version = 999` i uruchom aplikację. Pojawia się ekran błędu z przyciskiem „Spróbuj ponownie”, a aplikacja zachowuje plik bazy. | Do potwierdzenia |
+
+## Etap 2. Plany FBW
+
+Migracja bazy do wersji 2 dodaje „Trening A” z sześcioma ćwiczeniami oraz „Trening B” z siedmioma. Początkowo każde ćwiczenie ma dwie serie zgodnie z pierwszym tygodniem programu. Zakresy powtórzeń pochodzą z planu, a cel deski to 20–45 sekund. Zdjęcia są lokalnymi zasobami pakietu JavaScript. Powiązanie wykorzystuje identyfikator ćwiczenia, więc zdjęcie zostaje z ćwiczeniem po zmianie kolejności albo dodaniu go do kolejnego szablonu. [Pliki zdjęć](docs/plan-treningowy/zdjecia)
+
+W zakładce **Dzisiaj** lub **Trening** otwórz plan, żeby zobaczyć ćwiczenia, cele i zdjęcia. W **Ustawieniach → Plany treningowe** możesz utworzyć, edytować lub zarchiwizować szablon. Edytor pozwala dodawać własne ćwiczenia i korzystać z istniejących, zmieniać kolejność przyciskami góra/dół oraz ustawiać liczbę serii i zakres celu. Zmiany zapisują się w SQLite i pozostają po ponownym uruchomieniu. Do zmiany liczby serii w kolejnych tygodniach użyj edytora.
+
+### Weryfikacja etapu 2
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 9/9. Testy obejmują migrację z wersji 1, dane obu planów, walidację, kolejność i ponowny odczyt, współdzielone ćwiczenie, wycofanie nieudanego zapisu oraz archiwizację. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-2-export` | Pakiet Hermes dla Androida i komplet 13 zdjęć. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --offline --console=plain` | `BUILD SUCCESSFUL`. |
+| `adb devices -l` | Lista urządzeń była pusta. |
+
+### Testy etapu 2 na telefonie do potwierdzenia
+
+| Test | Oczekiwany wynik |
+| --- | --- |
+| Pierwszy start i podgląd | Ekran „Dzisiaj” pozwala wybrać A lub B. W planach jest odpowiednio 6 i 7 ćwiczeń ze zdjęciami, a deska ma zakres 20–45 sekund. W kompilacji z dołączonym pakietem JavaScript zdjęcia wyświetlają się też w trybie samolotowym. |
+| Zapis, walidacja i ponowne otwarcie | W edytorze zmień nazwę, kolejność i liczbę serii. Spróbuj zapisać z zerem lub odwróconym zakresem. Po poprawnym zapisie wymuś zamknięcie i otwórz aplikację. Zmiany oraz zdjęcia są widoczne w podglądzie. |
+| Własny szablon i archiwizacja | Utwórz plan z nowym i istniejącym ćwiczeniem. Istniejące ćwiczenie zachowuje zdjęcie. Zarchiwizuj pozostałe plany i sprawdź, że ostatni aktywny można otworzyć jednym dotknięciem. Po zarchiwizowaniu wszystkich „Dzisiaj” prowadzi do dodawania planu. |
+
+## Etap 3. Sesja, serie i historia
+
+W **Dzisiaj** lub **Treningu** wybierz plan i naciśnij **Rozpocznij trening**. **Zapisz serię** zapisuje ciężar i wynik w SQLite od razu. Możesz poprawić zapisane serie i przyjąć podpowiedź z wcześniejszego treningu przyciskiem **Użyj poprzedniego wyniku**, a potem zapisać serię. Ciężar możesz wpisać z przecinkiem lub kropką, z dokładnością do grama. Wynik wpisujesz w powtórzeniach albo w sekundach, zależnie od ćwiczenia.
+
+Po ponownym uruchomieniu **Wznów trening** otwiera pierwszą niewykonaną serię. Ukończ wszystkie serie albo wybierz **Zakończ jako trening skrócony**, jeśli zapisana jest przynajmniej jedna. W **Trening → Historia treningów** zobaczysz ukończone sesje i licznik bieżącego tygodnia. Po usunięciu wpisu licznik uwzględni zmianę. Migracja 3 zachowuje plany i historię oraz zapisuje jednostkę celu w sesji.
+
+### Weryfikacja etapu 3
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 12/12. Testy obejmują migrację, wznowienie sesji po ponownym otwarciu bazy, ochronę przed duplikatami, podpowiedzi i korekty historii. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-3-export` | Pakiet Hermes dla Androida i komplet 13 zdjęć. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --offline --console=plain` | `BUILD SUCCESSFUL`. |
+| `adb devices -l` | Lista urządzeń była pusta. |
+
+### Testy etapu 3 na telefonie do potwierdzenia
+
+| Test | Oczekiwany wynik |
+| --- | --- |
+| Zapis i wznowienie | Rozpocznij trening, zapisz serię, wykonaj `adb shell am force-stop pl.wojtek.formarpg.dev` i otwórz aplikację. Wznów z ekranu „Dzisiaj”. Zapisana seria pozostaje widoczna, a formularz pokazuje pierwszą niewykonaną serię. |
+| Szybkie stuknięcia i podpowiedź | Stuknij szybko dwa razy w przyciski rozpoczęcia oraz zapisu serii. Powstaje jedna sesja i jeden zapis serii. Po ukończeniu sprawdź podpowiedź dla tego samego ćwiczenia i numeru serii. |
+| Historia i korekty | Zakończ trening jako skrócony, edytuj plan i sprawdź pierwotne dane w historii. Usuń wpis po potwierdzeniu i sprawdź zmniejszenie licznika tygodnia. Odrzucona sesja nie pojawia się w historii. |

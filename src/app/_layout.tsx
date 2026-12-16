@@ -74,9 +74,9 @@ export default function RootLayout() {
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Dzisiaj' }} />
-        <Tabs.Screen name="trening" options={{ title: 'Trening' }} />
+        <Tabs.Screen name="trening" options={{ title: 'Trening', headerShown: false }} />
         <Tabs.Screen name="postac" options={{ title: 'Postać' }} />
-        <Tabs.Screen name="ustawienia" options={{ title: 'Ustawienia' }} />
+        <Tabs.Screen name="ustawienia" options={{ title: 'Ustawienia', headerShown: false }} />
       </Tabs>
     </>
   );

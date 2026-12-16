@@ -1,11 +1,5 @@
-import { Text } from 'react-native';
-
-import { Screen, ui } from '../features/ui';
+import { WorkoutBrowser } from '../features/workouts/workout-browser';
 
 export default function TodayScreen() {
-  return (
-    <Screen>
-      <Text style={ui.body}>Nie dodano jeszcze planu treningowego.</Text>
-    </Screen>
-  );
+  return <WorkoutBrowser />;
 }

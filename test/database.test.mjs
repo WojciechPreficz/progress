@@ -6,6 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 import { createDatabase } from '../src/db/connection.ts';
+import { createSessionRepository } from '../src/db/sessions.ts';
+import { createWorkoutRepository } from '../src/db/workouts.ts';
+import { getLocalDate } from '../src/domain/dates.ts';
+import { formatKilograms, nextSetNumber, parseSetValues } from '../src/domain/sessions.ts';
 
 function databaseFile(context) {
   const directory = mkdtempSync(join(tmpdir(), 'forma-rpg-sqlite-'));
@@ -88,7 +92,7 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki'
       ['creatine', 'Kreatyna'],
       ['protein', "Białko po treningu 'A'"],
     ]);
-    assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA user_version'))).user_version, 1);
+    assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA user_version'))).user_version, 3);
     assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA journal_mode'))).journal_mode, 'wal');
     assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA foreign_keys'))).foreign_keys, 1);
     assert.equal(
@@ -97,6 +101,322 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki'
     );
   } finally {
     await second.closeAsync();
+  }
+});
+
+test('migracje zachowują plan i zapis treningu z bazy v1 oraz dodają plany FBW', async (context) => {
+  const file = databaseFile(context);
+  const connection = openTestDatabase(file);
+  try {
+    await connection.execAsync(`
+      CREATE TABLE workout_templates (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, archived_at TEXT);
+      CREATE TABLE exercises (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, archived_at TEXT);
+      CREATE TABLE template_exercises (
+        id TEXT PRIMARY KEY NOT NULL,
+        template_id TEXT NOT NULL REFERENCES workout_templates(id) ON DELETE CASCADE,
+        exercise_id TEXT NOT NULL REFERENCES exercises(id),
+        position INTEGER NOT NULL CHECK (position >= 0),
+        target_sets INTEGER NOT NULL CHECK (target_sets > 0),
+        reps_min INTEGER NOT NULL CHECK (reps_min > 0),
+        reps_max INTEGER NOT NULL CHECK (reps_max >= reps_min),
+        UNIQUE (template_id, position)
+      );
+      CREATE TABLE workout_sessions (
+        id TEXT PRIMARY KEY NOT NULL,
+        template_id TEXT NOT NULL REFERENCES workout_templates(id),
+        template_name_snapshot TEXT NOT NULL,
+        started_at_utc TEXT NOT NULL,
+        finished_at_utc TEXT,
+        completed_local_date TEXT,
+        status TEXT NOT NULL,
+        is_short INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE session_exercises (
+        id TEXT PRIMARY KEY NOT NULL,
+        session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+        exercise_id TEXT NOT NULL REFERENCES exercises(id),
+        exercise_name_snapshot TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        target_sets INTEGER NOT NULL,
+        reps_min INTEGER NOT NULL,
+        reps_max INTEGER NOT NULL
+      );
+      CREATE TABLE workout_sets (
+        id TEXT PRIMARY KEY NOT NULL,
+        session_exercise_id TEXT NOT NULL REFERENCES session_exercises(id) ON DELETE CASCADE,
+        set_no INTEGER NOT NULL,
+        weight_g INTEGER NOT NULL,
+        reps INTEGER NOT NULL
+      );
+      INSERT INTO workout_templates (id, name) VALUES ('legacy', 'Mój plan');
+      INSERT INTO exercises (id, name) VALUES ('legacy-exercise', 'Wspięcia');
+      INSERT INTO template_exercises VALUES ('legacy-entry', 'legacy', 'legacy-exercise', 0, 3, 10, 14);
+      INSERT INTO workout_sessions VALUES (
+        'legacy-session', 'legacy', 'Dawny plan', '2026-12-15T17:00:00.000Z',
+        '2026-12-15T17:30:00.000Z', '2026-12-15', 'completed', 1
+      );
+      INSERT INTO session_exercises VALUES ('legacy-session-entry', 'legacy-session', 'legacy-exercise', 'Dawne wspięcia', 0, 3, 10, 12);
+      INSERT INTO workout_sets VALUES ('legacy-set', 'legacy-session-entry', 1, 1500, 11);
+      PRAGMA user_version = 1;
+    `);
+    const database = createDatabase(async () => connection);
+    const repository = createWorkoutRepository(database);
+    const templates = await repository.listTemplates();
+    assert.deepEqual(templates.map(({ name, exerciseCount }) => [name, exerciseCount]), [
+      ['Mój plan', 1], ['Trening A', 6], ['Trening B', 7],
+    ]);
+    assert.deepEqual((await repository.getTemplate('legacy')).exercises, [{
+      id: 'legacy-entry',
+      exercise: { id: 'legacy-exercise', name: 'Wspięcia', unit: 'reps' },
+      sets: 3, min: 10, max: 14,
+    }]);
+    assert.deepEqual(await createSessionRepository(database).getCompleted('legacy-session'), {
+      id: 'legacy-session', name: 'Dawny plan', completedDate: '2026-12-15', isShort: 1,
+      exercises: [{
+        id: 'legacy-session-entry', exercise: { id: 'legacy-exercise', name: 'Dawne wspięcia', unit: 'reps' },
+        sets: 3, min: 10, max: 12, recordedSets: [{ number: 1, weightG: 1500, result: 11 }], previousSets: [],
+      }],
+    });
+
+    const a = await repository.getTemplate('fbw-a');
+    const b = await repository.getTemplate('fbw-b');
+    assert.deepEqual(
+      a.exercises.map(({ exercise, sets, min, max }) => [exercise.id, exercise.unit, sets, min, max]),
+      [
+        ['floor-press', 'reps', 2, 8, 12], ['goblet-squat', 'reps', 2, 10, 15],
+        ['single-arm-row', 'reps', 2, 10, 12], ['romanian-deadlift', 'reps', 2, 10, 12],
+        ['lateral-raise', 'reps', 2, 12, 20], ['biceps-curl', 'reps', 2, 10, 15],
+      ],
+    );
+    assert.deepEqual(
+      b.exercises.map(({ exercise, sets, min, max }) => [exercise.id, exercise.unit, sets, min, max]),
+      [
+        ['push-up', 'reps', 2, 8, 15], ['split-squat', 'reps', 2, 8, 12],
+        ['two-arm-row', 'reps', 2, 10, 12], ['overhead-press', 'reps', 2, 8, 12],
+        ['glute-bridge', 'reps', 2, 12, 15], ['triceps-extension', 'reps', 2, 10, 15],
+        ['plank', 'seconds', 2, 20, 45],
+      ],
+    );
+  } finally {
+    await connection.closeAsync();
+  }
+});
+
+test('sesja zachowuje serie po ponownym otwarciu, a wielokrotny zapis i zakończenie pozostają pojedyncze', async (context) => {
+  const file = databaseFile(context);
+  const first = openTestDatabase(file);
+  let templateId;
+  let sessionId;
+  try {
+    const database = createDatabase(async () => first);
+    const templates = createWorkoutRepository(database);
+    const sessions = createSessionRepository(database);
+    templateId = await templates.saveTemplate({
+      name: 'Trening z deską',
+      exercises: [{ exercise: { name: 'Deska bokiem', unit: 'seconds' }, sets: '2', min: '20', max: '45' }],
+    });
+
+    await first.execAsync(`
+      CREATE TRIGGER reject_snapshot BEFORE INSERT ON session_exercises
+      BEGIN SELECT RAISE(ABORT, 'snapshot rejected'); END;
+    `);
+    await assert.rejects(sessions.start(templateId), /snapshot rejected/);
+    assert.equal(await sessions.getActive(), null);
+    await first.execAsync('DROP TRIGGER reject_snapshot');
+
+    const ids = await Promise.all([sessions.start(templateId), sessions.start('fbw-a')]);
+    sessionId = ids[0];
+    assert.equal(ids[1], sessionId);
+    assert.equal((await sessions.getActive()).id, sessionId);
+    assert.deepEqual(await sessions.listCompleted(), []);
+    await assert.rejects(sessions.finish(sessionId, true), /co najmniej jedną serię/);
+
+    const [entry] = (await sessions.getInProgress(sessionId)).exercises;
+    assert.equal(nextSetNumber(entry), 1);
+    await assert.rejects(sessions.saveSet(sessionId, entry.id, 3, { weightG: 0, result: 30 }), /nie jest dostępna/);
+    await assert.rejects(sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 2.5 }), /Sprawdź dane/);
+    await Promise.all([
+      sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 25 }),
+      sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 30 }),
+    ]);
+    await assert.rejects(sessions.finish(sessionId, false), /trening skrócony/);
+  } finally {
+    await first.closeAsync();
+  }
+
+  const reopened = openTestDatabase(file);
+  try {
+    const database = createDatabase(async () => reopened);
+    const templates = createWorkoutRepository(database);
+    const sessions = createSessionRepository(database);
+    const [entry] = (await sessions.getInProgress(sessionId)).exercises;
+    assert.equal(entry.exercise.unit, 'seconds');
+    assert.deepEqual(entry.recordedSets, [{ number: 1, weightG: 0, result: 30 }]);
+    assert.equal(nextSetNumber(entry), 2);
+    await sessions.saveSet(sessionId, entry.id, 2, { weightG: 0, result: 35 });
+    const startDate = getLocalDate(new Date());
+    await Promise.all([sessions.finish(sessionId, false), sessions.finish(sessionId, false)]);
+    const [firstResult] = await sessions.listCompleted();
+    assert.equal(firstResult.isShort, 0);
+    assert.ok([startDate, getLocalDate(new Date())].includes(firstResult.completedDate));
+    const finish = await database.read((db) => db.getFirstAsync(`
+      SELECT COUNT(*) AS count, MAX(finished_at_utc) AS finishedAt FROM workout_sessions
+    `));
+    assert.equal(finish.count, 1);
+    assert.equal(new Date(finish.finishedAt).toISOString(), finish.finishedAt);
+    assert.equal(await sessions.getActive(), null);
+    await assert.rejects(sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 31 }), /nie jest dostępna/);
+    await sessions.discard(sessionId);
+
+    const before = await sessions.getCompleted(sessionId);
+    await templates.saveTemplate({
+      id: templateId, name: 'Zmieniony plan',
+      exercises: [{ exercise: entry.exercise, sets: '4', min: '40', max: '60' }],
+    });
+    await database.transaction((db) => db.runAsync(
+      'UPDATE exercises SET name = ?, target_unit = ? WHERE id = ?', ['Nowa nazwa', 'reps', entry.exercise.id],
+    ));
+    await templates.archiveTemplate(templateId);
+    assert.deepEqual(await sessions.getCompleted(sessionId), before);
+    await assert.rejects(sessions.start(templateId), /niedostępny/);
+    await sessions.deleteCompleted(sessionId);
+    assert.deepEqual(await sessions.listCompleted(), []);
+    assert.equal(await sessions.getCompleted(sessionId), null);
+    assert.equal((await database.read((db) => db.getFirstAsync('SELECT COUNT(*) AS count FROM workout_sets'))).count, 0);
+  } finally {
+    await reopened.closeAsync();
+  }
+});
+
+test('podpowiedzi pochodzą z danego numeru serii z ostatniego ukończonego treningu z tym ćwiczeniem', async (context) => {
+  const connection = openTestDatabase(databaseFile(context));
+  try {
+    const database = createDatabase(async () => connection);
+    const sessions = createSessionRepository(database);
+    const templates = createWorkoutRepository(database);
+    const original = await templates.getTemplate('fbw-a');
+    const template = await templates.saveTemplate({
+      name: 'Wspólne ćwiczenie', exercises: [
+        { exercise: original.exercises[0].exercise, sets: '2', min: '8', max: '12' },
+      ],
+    });
+
+    const old = await sessions.start('fbw-a');
+    const [oldEntry] = (await sessions.getInProgress(old)).exercises;
+    await sessions.saveSet(old, oldEntry.id, 1, { weightG: 10000, result: 10 });
+    await sessions.saveSet(old, oldEntry.id, 2, { weightG: 12000, result: 8 });
+    await sessions.finish(old, true);
+    assert.equal((await sessions.getCompleted(old)).isShort, 1);
+    await database.transaction((db) => db.runAsync(`
+      UPDATE workout_sessions SET finished_at_utc = ? WHERE id = ?
+    `, [new Date(0).toISOString(), old]));
+
+    const latest = await sessions.start(template);
+    const [latestEntry] = (await sessions.getInProgress(latest)).exercises;
+    assert.deepEqual(latestEntry.previousSets, [
+      { number: 1, weightG: 10000, result: 10 }, { number: 2, weightG: 12000, result: 8 },
+    ]);
+    await sessions.saveSet(latest, latestEntry.id, 2, { weightG: 10500, result: 9 });
+    assert.equal(nextSetNumber((await sessions.getInProgress(latest)).exercises[0]), 1);
+    await sessions.finish(latest, true);
+
+    const discarded = await sessions.start('fbw-a');
+    const [discardedEntry] = (await sessions.getInProgress(discarded)).exercises;
+    await sessions.saveSet(discarded, discardedEntry.id, 1, { weightG: 1000, result: 3 });
+    await sessions.deleteCompleted(discarded);
+    assert.equal((await sessions.getActive()).id, discarded);
+    await sessions.discard(discarded);
+    await assert.rejects(sessions.finish(discarded, true), /nie jest już w toku/);
+    assert.equal(await sessions.getCompleted(discarded), null);
+
+    const next = await sessions.start('fbw-a');
+    const [nextEntry] = (await sessions.getInProgress(next)).exercises;
+    assert.deepEqual(nextEntry.previousSets, [{ number: 2, weightG: 10500, result: 9 }]);
+    await sessions.deleteCompleted(latest);
+    assert.deepEqual((await sessions.getInProgress(next)).exercises[0].previousSets, latestEntry.previousSets);
+  } finally {
+    await connection.closeAsync();
+  }
+});
+
+test('obciążenie przyjmuje przecinek, kropkę i zero, a wynik pozostaje dodatnią liczbą całkowitą', () => {
+  assert.deepEqual(parseSetValues(' 8,125 ', '12'), { weightG: 8125, result: 12 });
+  assert.deepEqual(parseSetValues('0.035', '45'), { weightG: 35, result: 45 });
+  assert.deepEqual(parseSetValues('0', '1'), { weightG: 0, result: 1 });
+  assert.deepEqual(parseSetValues(',5', '2'), { weightG: 500, result: 2 });
+  assert.equal(formatKilograms(10050), '10,05');
+  assert.equal(formatKilograms(9007199254739999), '9007199254739,999');
+  for (const weight of ['', '-1', '12,0001', '1e2', '9007199254741']) {
+    assert.equal(typeof parseSetValues(weight, '1'), 'string');
+  }
+  for (const result of ['', '0', '-1', '1,5', '1e2', '9007199254740992']) {
+    assert.equal(typeof parseSetValues('0', result), 'string');
+  }
+});
+
+test('edytor zachowuje kolejność i wspólne ćwiczenia, wycofuje nieudany zapis i archiwizuje plan', async (context) => {
+  const file = databaseFile(context);
+  const connection = openTestDatabase(file);
+  let customId;
+  try {
+    const repository = createWorkoutRepository(createDatabase(async () => connection));
+    const original = await repository.getTemplate('fbw-a');
+    const draft = {
+      id: original.id,
+      name: '  Mój trening A  ',
+      exercises: original.exercises.map(({ id, exercise, sets, min, max }) => ({
+        id, exercise, sets: String(sets), min: String(min), max: String(max),
+      })).reverse(),
+    };
+    const reused = draft.exercises[0];
+    await assert.rejects(repository.saveTemplate({ ...draft, name: ' ' }), /Podaj nazwę planu/);
+    await assert.rejects(repository.saveTemplate({ ...draft, exercises: [] }), /co najmniej jedno ćwiczenie/);
+    await assert.rejects(repository.saveTemplate({
+      ...draft, exercises: [{ ...reused, exercise: { name: ' ', unit: 'reps' } }],
+    }), /Podaj nazwę ćwiczenia/);
+    await assert.rejects(repository.saveTemplate({
+      ...draft, exercises: [{ ...reused, sets: '1.5' }],
+    }), /dodatnie liczby całkowite/);
+    await assert.rejects(repository.saveTemplate({
+      ...draft, exercises: [{ ...reused, min: '20' }],
+    }), /minimum musi być mniejsze lub równe maksimum/);
+    await assert.rejects(repository.saveTemplate({
+      ...draft, exercises: [reused, { ...reused, exercise: { ...reused.exercise, id: 'missing' } }],
+    }), /Wybrane ćwiczenie jest niedostępne/);
+    assert.deepEqual(await repository.getTemplate('fbw-a'), original);
+
+    reused.sets = '3';
+    await repository.saveTemplate(draft);
+    customId = await repository.saveTemplate({
+      name: 'Własny plan',
+      exercises: [
+        { exercise: reused.exercise, sets: '1', min: '8', max: '10' },
+        { exercise: { name: 'Wspięcia', unit: 'reps' }, sets: '2', min: '10', max: '15' },
+      ],
+    });
+    await repository.archiveTemplate('fbw-b');
+  } finally {
+    await connection.closeAsync();
+  }
+
+  const reopened = openTestDatabase(file);
+  try {
+    const repository = createWorkoutRepository(createDatabase(async () => reopened));
+    const a = await repository.getTemplate('fbw-a');
+    const custom = await repository.getTemplate(customId);
+    assert.equal(a.name, 'Mój trening A');
+    assert.deepEqual(a.exercises.map(({ exercise }) => exercise.id), [
+      'biceps-curl', 'lateral-raise', 'romanian-deadlift', 'single-arm-row', 'goblet-squat', 'floor-press',
+    ]);
+    assert.equal(a.exercises[0].id, 'fbw-a-biceps-curl');
+    assert.equal(a.exercises[0].sets, 3);
+    assert.equal(a.exercises[0].exercise.id, custom.exercises[0].exercise.id);
+    assert.equal(custom.exercises[1].exercise.name, 'Wspięcia');
+    assert.equal(await repository.getTemplate('fbw-b'), null);
+    assert.ok((await repository.listTemplates()).find(({ id }) => id === 'fbw-b').archivedAt);
+    assert.equal((await repository.listExercises()).length, 14);
+  } finally {
+    await reopened.closeAsync();
   }
 });
 

@@ -1,0 +1,72 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback } from 'react';
+import { Alert, Text, View } from 'react-native';
+
+import { sessions } from '../../../db/database';
+import { AppStatus } from '../../../features/app-status';
+import { ActionButton, Screen, ui } from '../../../features/ui';
+import { SessionError, useSessionAction } from '../../../features/workouts/session-actions';
+import { describeSet, formatCompletionDate } from '../../../features/workouts/session-display';
+import { useWorkoutData } from '../../../features/workouts/use-workout-data';
+
+export default function CompletedWorkoutRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <CompletedWorkout key={id} id={id} />;
+}
+
+function CompletedWorkout({ id }: { id: string }) {
+  const router = useRouter();
+  const load = useCallback(() => sessions.getCompleted(id), [id]);
+  const { data: session, failed, retry } = useWorkoutData(load);
+  const action = useSessionAction();
+
+  function openHistory() {
+    router.dismissTo('/trening/historia');
+  }
+
+  function deleteSession() {
+    Alert.alert('Usunąć trening?', 'Wpis zniknie z historii i zmieni się licznik treningów.', [
+      { text: 'Anuluj', style: 'cancel' },
+      {
+        text: 'Usuń', style: 'destructive', onPress: () => void action.run(async () => {
+          await sessions.deleteCompleted(id);
+          openHistory();
+        }, 'Nie udało się usunąć treningu.'),
+      },
+    ]);
+  }
+
+  if (failed) {
+    return <AppStatus title="Nie udało się wczytać zapisu treningu" onRetry={retry} />;
+  }
+  if (session === undefined) {
+    return <AppStatus title="Wczytywanie zapisu treningu…" />;
+  }
+  if (!session) {
+    return (
+      <Screen>
+        <Text style={ui.body}>Ten zapis treningu jest niedostępny.</Text>
+        <ActionButton label="Wróć do historii" onPress={openHistory} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: session.name }} />
+      <Text style={ui.body}>{formatCompletionDate(session.completedDate)}{session.isShort ? ' · Trening skrócony' : ''}</Text>
+      {session.exercises.map(({ id: exerciseId, exercise, recordedSets }) => (
+        <View key={exerciseId} style={ui.card}>
+          <Text accessibilityRole="header" style={ui.label}>{exercise.name}</Text>
+          {recordedSets.length === 0 && <Text style={ui.muted}>Bez zapisanych serii</Text>}
+          {recordedSets.map((set) => (
+            <Text key={set.number} style={ui.body}>{`Seria ${set.number} · ${describeSet(set, exercise)}`}</Text>
+          ))}
+        </View>
+      ))}
+      <ActionButton label="Historia treningów" variant="secondary" disabled={action.busy} onPress={openHistory} />
+      <SessionError message={action.error} />
+      <ActionButton label="Usuń wpis z historii" variant="danger" disabled={action.busy} onPress={deleteSession} />
+    </Screen>
+  );
+}
