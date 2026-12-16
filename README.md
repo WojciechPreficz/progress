@@ -1,6 +1,6 @@
 # Forma RPG
 
-Projekt osobistej aplikacji na Androida do treningów z hantlami i śledzenia nawyków. Szkielet z etapu 0 wyświetla ekran z nazwą aplikacji. [Plan implementacji](docs/plan-implementacji-android.md)
+Projekt osobistej aplikacji na Androida do treningów z hantlami i śledzenia nawyków. Po etapie 1 aplikacja otwiera lokalną bazę SQLite i udostępnia zakładki Dzisiaj, Trening, Postać i Ustawienia. [Plan implementacji](docs/plan-implementacji-android.md)
 
 ## Środowisko
 
@@ -44,7 +44,7 @@ adb devices
 npx.cmd expo run:android --device --app-id pl.wojtek.formarpg.dev
 ```
 
-Po instalacji sprawdź, czy otwiera się ekran „Forma RPG”. Przy kolejnych zmianach w TypeScript wystarczy `npm.cmd start`, aby uruchomić Metro dla zainstalowanej wersji debug.
+Po instalacji sprawdź, czy otwiera się ekran „Dzisiaj”. Przy kolejnych zmianach w TypeScript wystarczy `npm.cmd start`, aby uruchomić Metro dla zainstalowanej wersji debug.
 
 ## Kompilacja debug bez telefonu
 
@@ -55,6 +55,8 @@ Po ustawieniu `JAVA_HOME` i `ANDROID_HOME` uruchom w katalogu repozytorium.
 ```
 
 Wynikowy plik to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Na Windows Gradle zapisuje pliki pośrednie CMake w krótkich ścieżkach `build/` dla aplikacji i `.cache/cxx/` dla bibliotek. Ustawia też limit długości ścieżek do plików obiektowych. Rozwiązuje to problemy Ninja z długimi ścieżkami podczas kompilacji zależności i kodu generowanego w etapie 1. [Kompilacja Androida na Windows](https://docs.swmansion.com/react-native-reanimated/docs/guides/building-on-windows/) · [Limit ścieżek CMake](https://cmake.org/cmake/help/latest/variable/CMAKE_OBJECT_PATH_MAX.html)
 
 Gradle podpisuje APK debug lokalnym kluczem z `~/.android/debug.keystore`. Jeśli istnieje `android/app/debug.keystore` z wcześniejszej konfiguracji, Gradle używa go, aby zachować podpis już zbudowanych APK debug. [Podpisywanie wersji debug](https://developer.android.com/studio/publish/app-signing#debug-mode)
 
@@ -77,3 +79,37 @@ Wyniki z 15 grudnia 2026 r.
 | Instalacja i uruchomienie przez USB | Do potwierdzenia po podłączeniu i autoryzacji telefonu. |
 
 Podczas kompilacji Gradle zgłosił ostrzeżenia o przestarzałych ustawieniach i API używanych przez szablon i zależności Expo. Audyt npm zgłosił trzy pozycje o umiarkowanej wadze w łańcuchu Expo, `@expo/fingerprint` i `minimatch`. Jako automatyczną naprawę wskazał zmianę wersji Expo na 52.
+
+## Weryfikacja etapu 1
+
+Wersja aplikacji to `1.0.0` (`versionCode 1`), a orientacja jest pionowa. Aplikacja używa Expo Router `58.1.0` i Expo SQLite `58.0.19`. Migracja `1` tworzy schemat w pliku `forma-rpg.db` i zapisuje „Białko” oraz „Kreatynę” z identyfikatorami `protein` i `creatine`. Ustawienia wyświetlają odczyt tych rekordów. [Instalacja Expo Router](https://docs.expo.dev/router/installation/) · [Expo SQLite dla SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/)
+
+Z katalogu repozytorium uruchom poniższe polecenia. Do kompilacji i ADB użyj ścieżek do JDK i Android SDK z sekcji „Uruchomienie na telefonie przez USB”.
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 7/7. Testy obejmują granice tygodnia, przełom roku, zmianę czasu, ponowne otwarcie pliku bazy, WAL, klucze obce, kolejkę operacji oraz rollback zapisu i migracji. |
+| `npx.cmd expo install --check` | Zależności zgodne z Expo SDK 58. |
+| `npm.cmd ci --dry-run --ignore-scripts --no-audit --no-fund --offline` | Plik blokady zgodny z deklaracjami w `package.json`. |
+| `npx.cmd expo config --type public --json` | Potwierdzono konfigurację Androida, wersję, orientację oraz wtyczki Expo Router i SQLite. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-1-export` | Metro wygenerowało pakiet Hermes dla Androida. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --console=plain` | `BUILD SUCCESSFUL` 16 grudnia 2026 r. Wznowiona kompilacja trwała 6 min 58 s i utworzyła `android/app/build/outputs/apk/debug/app-debug.apk`. |
+| `aapt2 dump badging <apk>` | APK debug ma identyfikator `pl.wojtek.formarpg.dev`, wersję `1.0.0` i obsługuje `arm64-v8a`, `armeabi-v7a`, `x86` i `x86_64`. |
+| `apksigner verify <apk>` | Podpis APK zweryfikowany poprawnie. |
+| `jar tf <apk>` | APK zawiera natywną bibliotekę `libexpo-sqlite.so` dla wszystkich czterech architektur. |
+| `adb devices -l` | ADB działa. Lista urządzeń 15 grudnia była pusta. |
+
+Testy SQLite używają `node:sqlite` z Node.js 24 i tymczasowych plików bazy. Korzystają z migracji i kolejki aplikacji przez adapter połączenia testowego.
+
+### Testy na telefonie do potwierdzenia
+
+Po podłączeniu i autoryzacji telefonu uruchom `npx.cmd expo run:android --device --app-id pl.wojtek.formarpg.dev`.
+
+| Test | Oczekiwany wynik | Status |
+| --- | --- | --- |
+| Pierwszy start na świeżej instalacji debug | Otwiera się „Dzisiaj”. W „Ustawieniach” są dokładnie dwa nawyki, „Białko” i „Kreatyna”. Polecenie `adb shell run-as pl.wojtek.formarpg.dev ls files/SQLite` pokazuje plik `forma-rpg.db`. | Do potwierdzenia |
+| Wymuszone zamknięcie i ponowny start | Po `adb shell am force-stop pl.wojtek.formarpg.dev` otwórz aplikację z ekranu głównego. W „Ustawieniach” nadal są te same dwa nawyki, po jednym wpisie każdego. | Do potwierdzenia |
+| Nawigacja, orientacja i pola treningowe | Sprawdź cztery polskie zakładki. Po obróceniu telefonu aplikacja pozostaje w pionie. Pola „kg na hantel” i „Powtórzenia” otwierają odpowiednio klawiaturę dziesiętną i całkowitą. | Do potwierdzenia |
+| Błąd otwarcia bazy | W instalacji debug z osobną bazą testową ustaw `PRAGMA user_version = 2` i uruchom aplikację. Pojawia się ekran błędu z przyciskiem „Spróbuj ponownie”, a aplikacja zachowuje plik bazy. | Do potwierdzenia |
