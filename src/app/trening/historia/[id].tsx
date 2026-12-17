@@ -26,7 +26,7 @@ function CompletedWorkout({ id }: { id: string }) {
   }
 
   function deleteSession() {
-    Alert.alert('Usunąć trening?', 'Wpis zniknie z historii i zmieni się licznik treningów.', [
+    Alert.alert('Usunąć trening?', 'Usunięcie wpisu z historii przeliczy licznik treningów i zdobyte XP.', [
       { text: 'Anuluj', style: 'cancel' },
       {
         text: 'Usuń', style: 'destructive', onPress: () => void action.run(async () => {

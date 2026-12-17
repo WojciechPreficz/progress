@@ -7,9 +7,10 @@ import { test } from 'node:test';
 
 import { createDatabase } from '../src/db/connection.ts';
 import { createHabitRepository } from '../src/db/habits.ts';
+import { createProgressRepository } from '../src/db/progress.ts';
 import { createSessionRepository } from '../src/db/sessions.ts';
 import { createWorkoutRepository } from '../src/db/workouts.ts';
-import { getLocalDate } from '../src/domain/dates.ts';
+import { getLocalDate, getRecentLocalDates } from '../src/domain/dates.ts';
 import { formatKilograms, nextSetNumber, parseSetValues } from '../src/domain/sessions.ts';
 
 function databaseFile(context) {
@@ -196,11 +197,13 @@ test('zmiana nazwy i ukrycie zachowują identyfikator oraz wpis nawyku po restar
   }
 });
 
-test('licznik tygodnia zalicza pełne i skrócone sesje według zapisanej daty lokalnej', async (context) => {
+test('licznik i XP zaliczają pełne i skrócone sesje, a korekty przeliczają postęp', async (context) => {
   const connection = openTestDatabase(databaseFile(context));
   try {
     const database = createDatabase(async () => connection);
     const sessions = createSessionRepository(database);
+    const habits = createHabitRepository(database);
+    const progress = createProgressRepository(database);
     await database.transaction(async (db) => {
       for (const [id, status, date, isShort] of [
         ['monday', 'completed', '2026-12-07', 0],
@@ -220,8 +223,39 @@ test('licznik tygodnia zalicza pełne i skrócone sesje według zapisanej daty l
     const monday = new Date(2026, 11, 14);
     assert.equal(await sessions.countCompletedThisWeek(sunday), 2);
     assert.equal(await sessions.countCompletedThisWeek(monday), 0);
+
+    const beforeHabits = await progress.get(sunday);
+    assert.equal(beforeHabits.character.xp, 100);
+    assert.equal(beforeHabits.character.avatarLevel, 2);
+    assert.equal(beforeHabits.currentWeek.workoutCount, 2);
+
+    const dates = getRecentLocalDates(sunday, 7);
+    for (const date of dates) {
+      await habits.setDone('protein', date, true);
+      await habits.setDone('creatine', date, true);
+    }
+    assert.equal((await progress.get(sunday)).character.xp, 128);
+    for (const date of dates) {
+      await habits.setDone('vitamin-d', date, true);
+    }
+    await habits.setDone('vitamin-d', '2026-12-13', true);
+    await habits.setActive('vitamin-d', false);
+    assert.equal((await progress.get(sunday)).character.xp, 142);
+
+    const nextWeek = await progress.get(monday);
+    assert.equal(nextWeek.character.xp, 142);
+    assert.equal(nextWeek.currentWeek.workoutCount, 0);
+    assert.deepEqual(nextWeek.history, [{ start: '2026-12-07', end: '2026-12-13', workoutCount: 2, xp: 142 }]);
+
+    await habits.setDone('vitamin-d', '2026-12-13', false);
+    assert.equal((await progress.get(sunday)).character.xp, 140);
     await sessions.deleteCompleted('sunday-short');
     assert.equal(await sessions.countCompletedThisWeek(sunday), 1);
+    const corrected = await progress.get(sunday);
+    assert.equal(corrected.character.xp, 80);
+    assert.equal(corrected.character.level, 1);
+    assert.equal(corrected.character.avatarLevel, 1);
+    assert.deepEqual(corrected.currentWeek, { start: '2026-12-07', end: '2026-12-13', workoutCount: 1, xp: 80 });
   } finally {
     await connection.closeAsync();
   }
@@ -378,13 +412,16 @@ test('sesja zachowuje serie po ponownym otwarciu, a wielokrotny zapis i zakończ
     const database = createDatabase(async () => reopened);
     const templates = createWorkoutRepository(database);
     const sessions = createSessionRepository(database);
+    const progress = createProgressRepository(database);
     const [entry] = (await sessions.getInProgress(sessionId)).exercises;
     assert.equal(entry.exercise.unit, 'seconds');
     assert.deepEqual(entry.recordedSets, [{ number: 1, weightG: 0, result: 30 }]);
     assert.equal(nextSetNumber(entry), 2);
     await sessions.saveSet(sessionId, entry.id, 2, { weightG: 0, result: 35 });
     const startDate = getLocalDate(new Date());
+    assert.equal((await progress.get(new Date())).character.xp, 0);
     await Promise.all([sessions.finish(sessionId, false), sessions.finish(sessionId, false)]);
+    assert.equal((await progress.get(new Date())).character.xp, 40);
     const [firstResult] = await sessions.listCompleted();
     assert.equal(firstResult.isShort, 0);
     assert.ok([startDate, getLocalDate(new Date())].includes(firstResult.completedDate));

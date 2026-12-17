@@ -192,3 +192,28 @@ Przed poleceniami Expo w środowisku testowym ustawiono `$env:EXPO_NO_TELEMETRY 
 | Ustawienia nawyku | Zmień nazwę odhaczonego nawyku, ukryj go i ponownie włącz. Po powrocie do „Dzisiaj” widnieje nowa nazwa i dotychczasowe wpisy. |
 | Północ i granica tygodnia | Na urządzeniu testowym ustaw niedzielę tuż przed północą i pozostaw otwarte „Dzisiaj”. Po północy ekran pokazuje poniedziałek, nowy licznik tygodnia i poniedziałkowe odhaczenia. Niedzielny wpis nadal można poprawić. |
 | Akcja i licznik treningu | Sprawdź akcję bez aktywnych planów, z jednym planem, z kilkoma planami oraz z sesją w toku. Ukończ lub usuń sesję i wróć do „Dzisiaj”. Licznik uwzględnia zmianę. |
+
+## Etap 5. XP i postać
+
+**Dzisiaj** pokazuje licznik treningów i postęp poziomu. W zakładce **Postać** widać łączny XP, poziom, lokalny wariant awatara, cel bieżącego tygodnia i historię tygodni z aktywnością. Awatar zmienia wygląd na poziomach 2, 4 i 7.
+
+XP wynika z istniejących zapisów SQLite. Ukończony trening, także skrócony, daje 40 XP, a drugi w tygodniu dodatkowe 20 XP. Każde odhaczenie nawyku, w tym Witaminy D, daje 2 XP. Dwa treningi i 21 odhaczeń w jednym tygodniu dają 142 XP. Cofnięcie odhaczenia lub usunięcie treningu przelicza postęp, w tym premię, poziom i awatar. Ukrycie nawyku zachowuje XP za zapisane odhaczenia.
+
+### Weryfikacja etapu 5
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 21/21. Testy obejmują premię w kilku tygodniach, zmianę tygodnia, korekty w SQLite, przypadki 128 i 142 XP oraz progi poziomu i awatara. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-5-export` | Pakiet Hermes dla Androida zawiera cztery warianty awatara. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --offline --console=plain` | `BUILD SUCCESSFUL`. |
+| `adb devices -l` | Lista urządzeń była pusta. |
+
+### Testy etapu 5 na telefonie do potwierdzenia
+
+| Test | Oczekiwany wynik |
+| --- | --- |
+| XP za aktywność | W świeżej instalacji debug bez wpisów ukończ trening i odhacz trzy nawyki. „Dzisiaj” i „Postać” pokazują 46 XP. Cofnij jedno odhaczenie i sprawdź 44 XP. |
+| Cel, poziom i korekta | Ukończ drugi trening w tym samym tygodniu. Licznik pokazuje 2/2, cel jest osiągnięty, a postać ma 104 XP, poziom 2 i nowy awatar. Usuń drugi trening i sprawdź powrót do 44 XP, poziomu 1 i pierwotnego awatara. |
+| Przejście na nowy tydzień | Na urządzeniu testowym przejdź z niedzieli na poniedziałek. Licznik i XP bieżącego tygodnia zaczynają się od zera, a poprzedni tydzień oraz łączny XP są widoczne w zakładce „Postać”. |

@@ -25,12 +25,14 @@ export function millisecondsUntilNextLocalDay(date: Date): number {
   return nextDay.getTime() - date.getTime();
 }
 
-export function getLocalWeekRange(date: Date): { start: string; end: string } {
-  const monday = new Date(date);
-  const daysSinceMonday = (monday.getDay() + 6) % 7;
-  monday.setDate(monday.getDate() - daysSinceMonday);
+export function getLocalWeekRange(date: Date | string): { start: string; end: string } {
+  // Keep saved calendar dates stable even if the device time zone has changed.
+  const localDate = typeof date === 'string' ? date : getLocalDate(date);
+  const monday = new Date(`${localDate}T00:00:00Z`);
+  const daysSinceMonday = (monday.getUTCDay() + 6) % 7;
+  monday.setUTCDate(monday.getUTCDate() - daysSinceMonday);
 
   const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  return { start: getLocalDate(monday), end: getLocalDate(sunday) };
+  sunday.setUTCDate(sunday.getUTCDate() + 6);
+  return { start: monday.toISOString().slice(0, 10), end: sunday.toISOString().slice(0, 10) };
 }
