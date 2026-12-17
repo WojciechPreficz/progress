@@ -1,18 +1,19 @@
+import { useRouter } from 'expo-router';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { progress } from '../db/database';
-import { formatLocalDate } from '../domain/dates';
-import { WEEKLY_WORKOUT_GOAL, type WeeklyProgress } from '../domain/progress';
-import { AppStatus } from '../features/app-status';
-import { XpBar } from '../features/progress/xp-bar';
-import { colors, Screen, ui } from '../features/ui';
-import { useWorkoutData } from '../features/workouts/use-workout-data';
+import { progress } from '../../db/database';
+import { formatLocalDate } from '../../domain/dates';
+import { WEEKLY_WORKOUT_GOAL, type WeeklyProgress } from '../../domain/progress';
+import { AppStatus } from '../../features/app-status';
+import { XpBar } from '../../features/progress/xp-bar';
+import { ActionButton, colors, Screen, ui } from '../../features/ui';
+import { useWorkoutData } from '../../features/workouts/use-workout-data';
 
 const avatars = {
-  1: require('../../assets/avatars/level-1.png'),
-  2: require('../../assets/avatars/level-2.png'),
-  4: require('../../assets/avatars/level-4.png'),
-  7: require('../../assets/avatars/level-7.png'),
+  1: require('../../../assets/avatars/level-1.png'),
+  2: require('../../../assets/avatars/level-2.png'),
+  4: require('../../../assets/avatars/level-4.png'),
+  7: require('../../../assets/avatars/level-7.png'),
 };
 
 function loadProgress() {
@@ -31,6 +32,7 @@ function WeekSummary({ week, current = false }: { week: WeeklyProgress; current?
 }
 
 export default function CharacterScreen() {
+  const router = useRouter();
   const { data, failed, retry } = useWorkoutData(loadProgress, true);
   if (failed) {
     return <AppStatus title="Nie udało się wczytać postaci" onRetry={retry} />;
@@ -61,6 +63,11 @@ export default function CharacterScreen() {
         <Text accessibilityRole="header" style={ui.heading}>Cel w tym tygodniu</Text>
         <WeekSummary week={currentWeek} current />
       </View>
+      <ActionButton
+        label="Pomiary masy ciała"
+        variant="secondary"
+        onPress={() => router.navigate('/postac/pomiary')}
+      />
       <View style={ui.card}>
         <Text accessibilityRole="header" style={ui.heading}>Historia tygodni</Text>
         {history.length === 0 && <Text style={ui.muted}>Brak aktywności w poprzednich tygodniach.</Text>}

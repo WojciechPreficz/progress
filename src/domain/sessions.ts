@@ -1,4 +1,7 @@
+import { parseKilograms } from './weight.ts';
 import type { TemplateExercise } from './workouts.ts';
+
+export { formatKilograms } from './weight.ts';
 
 export type SetValues = { weightG: number; result: number };
 
@@ -20,13 +23,11 @@ export type CompletedSessionSummary = SessionSummary & {
 };
 
 export function parseSetValues(weight: string, result: string): SetValues | string {
-  const kilograms = weight.trim();
-  if (!/^(?:\d+(?:[.,]\d{1,3})?|[.,]\d{1,3})$/.test(kilograms)) {
+  const weightG = parseKilograms(weight);
+  if (weightG === 'invalid') {
     return 'Podaj obciążenie w kg z maksymalnie trzema miejscami po przecinku.';
   }
-  const [whole, fraction = ''] = kilograms.split(/[.,]/);
-  const weightG = Number(whole + fraction.padEnd(3, '0'));
-  if (!Number.isSafeInteger(weightG)) {
+  if (weightG === 'too-large') {
     return 'Podane obciążenie jest za duże.';
   }
 
@@ -35,12 +36,6 @@ export function parseSetValues(weight: string, result: string): SetValues | stri
     return 'Podaj liczbę całkowitą większą od zera.';
   }
   return { weightG, result: count };
-}
-
-export function formatKilograms(weightG: number): string {
-  const grams = weightG % 1000;
-  const fraction = String(grams).padStart(3, '0').replace(/0+$/, '');
-  return `${(weightG - grams) / 1000}${fraction ? `,${fraction}` : ''}`;
 }
 
 export function nextSetNumber(entry: SessionExercise): number | undefined {

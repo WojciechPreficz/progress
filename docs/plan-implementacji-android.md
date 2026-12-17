@@ -125,12 +125,22 @@ Odhaczenie albo zakończenie sesji od razu aktualizuje pasek i licznik. Na tym e
 
 ### 6. Pomiary i progres ćwiczeń
 
-- Dodaj ręczny zapis, edycję i usunięcie pomiaru masy z datą. Wyświetl ostatni pomiar, listę oraz prosty wykres chronologiczny, gdy są co najmniej dwa punkty. Pola i etykiety mają jednostki, a pomiary nie są obowiązkowe.
-- Pokaż historię wybranego ćwiczenia z datą sesji, ciężarami i powtórzeniami z poszczególnych serii. Jeżeli dodajesz krótkie podsumowanie, nazwij je „Największy ciężar w sesji” i pokaż też liczbę powtórzeń z wybranej serii.
+**Postać → Pomiary masy ciała**
+
+- Dodaj dobrowolny pomiar z lokalną datą, domyślnie dzisiejszą. Przyjmuj dodatnią masę w kilogramach z przecinkiem lub kropką i zapisuj ją w całych gramach w istniejącej tabeli `body_measurements`. Waliduj datę kalendarzową i odrzucaj daty przyszłe.
+- Pozwól poprawić masę lub datę istniejącego wpisu i usunąć wpis po potwierdzeniu. Jedna data ma jeden pomiar. Gdy wybrana data jest zajęta, wskaż użytkownikowi istniejący wpis do edycji.
+- Pokaż ostatni pomiar według daty i listę od najnowszego wpisu. Przy co najmniej dwóch punktach pokaż wykres z datami na osi poziomej i masą w kg na osi pionowej. Rozmieść punkty według rzeczywistych odstępów między datami. Dni bez pomiaru pozostają lukami w danych. Przy pustej historii pokaż akcję dodania pierwszego pomiaru.
+
+**Trening → Progres ćwiczeń**
+
+- Pozwól wybrać ćwiczenie z zapisanymi wynikami. Po trwałym identyfikatorze ćwiczenia połącz wyniki z różnych planów, w tym A i B, oraz z planów zarchiwizowanych.
+- Pokaż ukończone sesje od najnowszej według zapisanej daty ukończenia, w tym treningi skrócone. Dla każdej sesji pokaż datę, nazwę planu z chwili treningu i wszystkie zapisane serie z numerem, ciężarem w kg i wynikiem w powtórzeniach lub sekundach według zapisanej jednostki. Korzystaj z istniejącej historii sesji i serii.
 
 **Sprawdź po etapie**
 
-Korekta pomiaru aktualizuje wykres i listę. Historia ćwiczenia zachowuje stare wyniki po edycji planu. Progres postaci nadal wynika z zapisanych działań.
+- Dodanie, korekta daty lub masy i usunięcie od razu aktualizują ostatni pomiar, listę i wykres. Gdy po usunięciu zostaje mniej niż dwa pomiary, wykres znika. Po ponownym uruchomieniu są widoczne zapisane dane. Próba zapisu drugiego wpisu na tę samą datę wskazuje wpis do edycji.
+- Historia pokazuje serie tego samego ćwiczenia z planów A i B również po edycji lub archiwizacji planu. Sprawdź trening skrócony, deskę zapisaną w sekundach i usunięcie sesji. Historia uwzględnia wyłącznie zapisane serie z ukończonych sesji.
+- Pomiary dają 0 XP. Progres postaci wynika z ukończonych sesji i odhaczeń nawyków, a licznik treningów obejmuje ukończone sesje.
 
 ### 7. Lokalne przypomnienia
 

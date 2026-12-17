@@ -30,6 +30,11 @@ export function WorkoutBrowser() {
         variant="secondary"
         onPress={() => router.navigate('/trening/historia')}
       />
+      <ActionButton
+        label="Progres ćwiczeń"
+        variant="secondary"
+        onPress={() => router.navigate('/trening/progres')}
+      />
       <Text accessibilityRole="header" style={ui.heading}>
         {active.length > 1 ? 'Wybierz trening' : 'Plan treningowy'}
       </Text>

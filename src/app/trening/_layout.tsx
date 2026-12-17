@@ -12,6 +12,8 @@ export default function TrainingLayout() {
       <Stack.Screen name="sesja/[id]" options={{ title: 'Trening w toku' }} />
       <Stack.Screen name="historia/index" options={{ title: 'Historia treningów' }} />
       <Stack.Screen name="historia/[id]" options={{ title: 'Ukończony trening' }} />
+      <Stack.Screen name="progres/index" options={{ title: 'Progres ćwiczeń' }} />
+      <Stack.Screen name="progres/[id]" options={{ title: 'Historia ćwiczenia' }} />
     </Stack>
   );
 }

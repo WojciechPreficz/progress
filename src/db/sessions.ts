@@ -2,11 +2,22 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getLocalDate, getLocalWeekRange } from '../domain/dates.ts';
 import type { CompletedSessionSummary, SessionExercise, SessionSummary, SetValues, WorkoutSet } from '../domain/sessions.ts';
-import type { TargetUnit } from '../domain/workouts.ts';
+import type { Exercise, TargetUnit } from '../domain/workouts.ts';
 import type { createDatabase } from './connection.ts';
 
 type ReadConnection = Pick<SQLiteDatabase, 'getFirstAsync' | 'getAllAsync'>;
 type SetRow = WorkoutSet & { entryId: string };
+type ExerciseHistoryRow = SetRow & {
+  sessionId: string;
+  planName: string;
+  completedDate: string;
+  isShort: 0 | 1;
+  exerciseName: string;
+  unit: TargetUnit;
+};
+type ExerciseHistorySession = CompletedSessionSummary & {
+  entries: Pick<SessionExercise, 'id' | 'exercise' | 'recordedSets'>[];
+};
 
 const activeSessionQuery = `
   SELECT id, template_name_snapshot AS name FROM workout_sessions WHERE status = 'in_progress'
@@ -94,6 +105,51 @@ export function createSessionRepository(database: ReturnType<typeof createDataba
     getCompleted: (id: string) => database.read(async (db) => {
       const session = await db.getFirstAsync<CompletedSessionSummary>(`${historyQuery} AND id = ?`, [id]);
       return session && { ...session, exercises: await loadExercises(db, id, false) };
+    }),
+
+    listRecordedExercises: () => database.read((db) => db.getAllAsync<Pick<Exercise, 'id' | 'name'>>(`
+      SELECT x.id, x.name FROM exercises x
+      WHERE EXISTS (
+        SELECT 1 FROM session_exercises e
+        JOIN workout_sessions s ON s.id = e.session_id AND s.status = 'completed'
+        JOIN workout_sets w ON w.session_exercise_id = e.id
+        WHERE e.exercise_id = x.id
+      )
+      ORDER BY x.name COLLATE NOCASE, x.id
+    `)),
+
+    getExerciseHistory: (id: string) => database.read(async (db) => {
+      const current = await db.getFirstAsync<{ name: string }>('SELECT name FROM exercises WHERE id = ?', [id]);
+      if (!current) {
+        return null;
+      }
+      const rows = await db.getAllAsync<ExerciseHistoryRow>(`
+        SELECT s.id AS sessionId, s.template_name_snapshot AS planName, s.completed_local_date AS completedDate,
+          s.is_short AS isShort, e.id AS entryId, e.exercise_name_snapshot AS exerciseName, e.target_unit AS unit,
+          w.set_no AS number, w.weight_g AS weightG, w.result
+        FROM session_exercises e
+        JOIN workout_sessions s ON s.id = e.session_id AND s.status = 'completed'
+        JOIN workout_sets w ON w.session_exercise_id = e.id
+        WHERE e.exercise_id = ?
+        ORDER BY s.completed_local_date DESC, s.finished_at_utc DESC, s.id DESC, e.position, w.set_no
+      `, [id]);
+
+      const history: ExerciseHistorySession[] = [];
+      for (const row of rows) {
+        let session = history.at(-1);
+        if (session?.id !== row.sessionId) {
+          session = { id: row.sessionId, name: row.planName, completedDate: row.completedDate,
+            isShort: row.isShort, entries: [] };
+          history.push(session);
+        }
+        let entry = session.entries.at(-1);
+        if (entry?.id !== row.entryId) {
+          entry = { id: row.entryId, exercise: { id, name: row.exerciseName, unit: row.unit }, recordedSets: [] };
+          session.entries.push(entry);
+        }
+        entry.recordedSets.push({ number: row.number, weightG: row.weightG, result: row.result });
+      }
+      return { name: current.name, history };
     }),
 
     start: (templateId: string) => database.transaction(async (db) => {

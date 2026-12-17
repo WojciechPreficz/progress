@@ -217,3 +217,27 @@ XP wynika z istniejących zapisów SQLite. Ukończony trening, także skrócony,
 | XP za aktywność | W świeżej instalacji debug bez wpisów ukończ trening i odhacz trzy nawyki. „Dzisiaj” i „Postać” pokazują 46 XP. Cofnij jedno odhaczenie i sprawdź 44 XP. |
 | Cel, poziom i korekta | Ukończ drugi trening w tym samym tygodniu. Licznik pokazuje 2/2, cel jest osiągnięty, a postać ma 104 XP, poziom 2 i nowy awatar. Usuń drugi trening i sprawdź powrót do 44 XP, poziomu 1 i pierwotnego awatara. |
 | Przejście na nowy tydzień | Na urządzeniu testowym przejdź z niedzieli na poniedziałek. Licznik i XP bieżącego tygodnia zaczynają się od zera, a poprzedni tydzień oraz łączny XP są widoczne w zakładce „Postać”. |
+
+## Etap 6. Pomiary i progres ćwiczeń
+
+W **Postać → Pomiary masy ciała** można dodać, poprawić lub usunąć pomiar. Formularz przyjmuje kilogramy z przecinkiem lub kropką, domyślnie ustawia dzisiejszą datę i pozwala uzupełnić wcześniejsze dni. Każda data ma jeden wpis. Od dwóch pomiarów ekran pokazuje wykres punktowy z rzeczywistymi odstępami między datami. Masa jest zapisywana w całych gramach i daje 0 XP.
+
+W **Trening → Progres ćwiczeń** można wybrać ćwiczenie i zobaczyć jego serie z ukończonych treningów, również skróconych. Wyniki z różnych planów są łączone po identyfikatorze ćwiczenia. Historia korzysta z nazw i jednostek zapisanych w sesji. Obie funkcje korzystają z istniejącego schematu SQLite.
+
+### Weryfikacja etapu 6
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 24/24. Nowe testy obejmują walidację, konflikt daty, korektę i ponowne otwarcie bazy, brak XP za pomiary oraz historię ćwiczenia z wielu planów. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-6-export` | Metro wygenerowało pakiet Hermes dla Androida. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --offline --console=plain` | `BUILD SUCCESSFUL`. |
+| `adb devices -l` | Lista urządzeń była pusta. |
+
+### Testy etapu 6 na telefonie do potwierdzenia
+
+| Test | Oczekiwany wynik |
+| --- | --- |
+| Pomiary i wykres | Zapisz dwa pomiary, popraw masę i datę jednego z nich, a potem uruchom aplikację ponownie. Ostatni pomiar, lista i wykres pokazują zapisane wartości. Zajęta data prowadzi do edycji istniejącego wpisu. Po usunięciu jednego z dwóch pomiarów wykres znika. |
+| Progres ćwiczenia | Zapisz to samo ćwiczenie w dwóch planach, ukończ oba treningi i zarchiwizuj jeden z planów. Historia pokazuje obie sesje w kolejności od najnowszej wraz z ich seriami. Zapis deski pokazuje sekundy, a usunięty trening znika z historii. |

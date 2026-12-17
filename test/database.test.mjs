@@ -7,10 +7,12 @@ import { test } from 'node:test';
 
 import { createDatabase } from '../src/db/connection.ts';
 import { createHabitRepository } from '../src/db/habits.ts';
+import { createMeasurementRepository } from '../src/db/measurements.ts';
 import { createProgressRepository } from '../src/db/progress.ts';
 import { createSessionRepository } from '../src/db/sessions.ts';
 import { createWorkoutRepository } from '../src/db/workouts.ts';
 import { getLocalDate, getRecentLocalDates } from '../src/domain/dates.ts';
+import { parseMeasurement } from '../src/domain/measurements.ts';
 import { formatKilograms, nextSetNumber, parseSetValues } from '../src/domain/sessions.ts';
 
 function databaseFile(context) {
@@ -58,6 +60,131 @@ async function habitLabels(db) {
   const rows = await db.getAllAsync('SELECT id, label FROM habits ORDER BY id');
   return rows.map(({ id, label }) => [id, label]);
 }
+
+test('pomiary walidują datę lokalną, rok przestępny i dokładność masy do grama', () => {
+  const now = new Date(2024, 1, 29, 23, 45);
+  assert.deepEqual(parseMeasurement({ localDate: '2024-02-29', weight: ' 81,125 ' }, now), {
+    id: undefined, localDate: '2024-02-29', weightG: 81125,
+  });
+  assert.equal(parseMeasurement({ localDate: '2024-02-28', weight: '81.05' }, now).weightG, 81050);
+  for (const localDate of ['0000-01-01', '2023-02-29', '2024-02-30', '2024-2-29']) {
+    assert.throws(() => parseMeasurement({ localDate, weight: '80' }, now), /poprawną datę/);
+  }
+  assert.throws(() => parseMeasurement({ localDate: '2024-03-01', weight: '80' }, now), /wcześniejszą datę/);
+  for (const weight of ['', '0', '-80', '80.0001', 'Infinity']) {
+    assert.throws(() => parseMeasurement({ localDate: '2024-02-29', weight }, now), /dodatnią masę/);
+  }
+});
+
+test('pomiary zachowują dane po restarcie i konflikcie dat, a korekty nie wpływają na XP', async (context) => {
+  const file = databaseFile(context);
+  const first = openTestDatabase(file);
+  const now = new Date(2024, 1, 29, 12);
+  let latest;
+  let earlier;
+  try {
+    const database = createDatabase(async () => first);
+    const measurements = createMeasurementRepository(database);
+    const progress = createProgressRepository(database);
+    const baseline = await progress.get(now);
+
+    const writes = await Promise.allSettled([
+      measurements.save({ localDate: '2024-02-27', weight: '81.5' }),
+      measurements.save({ localDate: '2024-02-27', weight: '90' }),
+    ]);
+    assert.equal(writes[0].status, 'fulfilled');
+    assert.equal(writes[1].status, 'rejected');
+    assert.match(writes[1].reason.message, /27\.02\.2024 już istnieje/);
+    await measurements.save({ localDate: '2024-02-24', weight: '81,125' });
+    [latest, earlier] = await measurements.list();
+    assert.deepEqual([latest.weightG, earlier.weightG], [81500, 81125]);
+
+    await assert.rejects(measurements.save({ ...earlier, localDate: latest.localDate, weight: '90' }), /już istnieje/);
+    assert.deepEqual(await measurements.list(), [latest, earlier]);
+    await measurements.save({ id: earlier.id, localDate: '2024-02-28', weight: '81,05' });
+    assert.deepEqual(await progress.get(now), baseline);
+  } finally {
+    await first.closeAsync();
+  }
+
+  const reopened = openTestDatabase(file);
+  try {
+    const database = createDatabase(async () => reopened);
+    const measurements = createMeasurementRepository(database);
+    const [corrected, previous] = await measurements.list();
+    assert.deepEqual({ ...corrected }, { id: earlier.id, localDate: '2024-02-28', weightG: 81050 });
+    assert.deepEqual(previous, latest);
+    await measurements.remove(earlier.id);
+    assert.deepEqual(await measurements.list(), [latest]);
+    await assert.rejects(measurements.save({ ...earlier, weight: '80' }), /niedostępny/);
+    assert.equal((await createProgressRepository(database).get(now)).character.xp, 0);
+  } finally {
+    await reopened.closeAsync();
+  }
+});
+
+test('progres ćwiczenia łączy zapisane serie z różnych planów, uwzględnia skrócenie i zachowuje migawki', async (context) => {
+  const connection = openTestDatabase(databaseFile(context));
+  try {
+    const database = createDatabase(async () => connection);
+    const sessions = createSessionRepository(database);
+    const workouts = createWorkoutRepository(database);
+    const exercises = await workouts.listExercises();
+    const plank = exercises.find(({ id }) => id === 'plank');
+    const row = exercises.find(({ id }) => id === 'single-arm-row');
+    const draft = { exercise: plank, sets: '2', min: '20', max: '45' };
+    const a = await workouts.saveTemplate({ name: 'Plan A z deską', exercises: [draft, { ...draft, sets: '1' }] });
+    const b = await workouts.saveTemplate({ name: 'Plan B z deską', exercises: [draft] });
+    const other = await workouts.saveTemplate({ name: 'Plan z wiosłowaniem', exercises: [{ ...draft, exercise: row }] });
+
+    const older = await sessions.start(a);
+    const [first, second] = (await sessions.getInProgress(older)).exercises;
+    await sessions.saveSet(older, first.id, 2, { weightG: 0, result: 25 });
+    await sessions.saveSet(older, first.id, 1, { weightG: 0, result: 30 });
+    await sessions.saveSet(older, second.id, 1, { weightG: 0, result: 31 });
+    await sessions.finish(older, false);
+
+    const newer = await sessions.start(b);
+    const [third] = (await sessions.getInProgress(newer)).exercises;
+    await sessions.saveSet(newer, third.id, 1, { weightG: 2500, result: 40 });
+    await sessions.finish(newer, true);
+
+    const discarded = await sessions.start(other);
+    const [fourth] = (await sessions.getInProgress(discarded)).exercises;
+    await sessions.saveSet(discarded, fourth.id, 1, { weightG: 8000, result: 12 });
+    await sessions.discard(discarded);
+    const active = await sessions.start(a);
+    const [fifth] = (await sessions.getInProgress(active)).exercises;
+    await sessions.saveSet(active, fifth.id, 1, { weightG: 0, result: 45 });
+
+    await workouts.archiveTemplate(a);
+    await workouts.saveTemplate({ id: b, name: 'Plan B po korekcie', exercises: [{ ...draft, exercise: row }] });
+    await database.transaction(async (db) => {
+      await db.runAsync("UPDATE exercises SET name = 'Deska' WHERE id = 'plank'");
+      await db.runAsync('UPDATE workout_sessions SET completed_local_date = ? WHERE id = ?', ['2024-02-25', older]);
+      await db.runAsync('UPDATE workout_sessions SET completed_local_date = ? WHERE id = ?', ['2024-02-28', newer]);
+    });
+
+    assert.deepEqual((await sessions.listRecordedExercises()).map(({ id, name }) => [id, name]), [['plank', 'Deska']]);
+    const { history } = await sessions.getExerciseHistory('plank');
+    assert.deepEqual(history.map(({ id, name, completedDate, isShort }) => [id, name, completedDate, isShort]), [
+      [newer, 'Plan B z deską', '2024-02-28', 1], [older, 'Plan A z deską', '2024-02-25', 0],
+    ]);
+    assert.deepEqual(history.flatMap(({ entries }) => entries.map(({ exercise, recordedSets }) => [
+      exercise.name, exercise.unit, recordedSets.map(({ number, weightG, result }) => [number, weightG, result]),
+    ])), [
+      ['Deska (plank)', 'seconds', [[1, 2500, 40]]],
+      ['Deska (plank)', 'seconds', [[1, 0, 30], [2, 0, 25]]],
+      ['Deska (plank)', 'seconds', [[1, 0, 31]]],
+    ]);
+    await sessions.deleteCompleted(newer);
+    assert.deepEqual((await sessions.getExerciseHistory('plank')).history.map(({ id }) => id), [older]);
+    await sessions.deleteCompleted(older);
+    assert.deepEqual(await sessions.listRecordedExercises(), []);
+  } finally {
+    await connection.closeAsync();
+  }
+});
 
 test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i wszystkie nawyki', async (context) => {
   const file = databaseFile(context);
