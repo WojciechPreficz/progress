@@ -1,12 +1,13 @@
 import { getLocalWeekRange } from './dates.ts';
 
 export const WEEKLY_WORKOUT_GOAL = 2;
-export const XP_PER_LEVEL = 100;
 
+const FIRST_LEVEL_UP_XP = 100;
+const LEVEL_UP_COST_MULTIPLIER = 1.25;
 const WORKOUT_XP = 40;
 const WEEKLY_BONUS_XP = 20;
 const HABIT_XP = 2;
-const AVATAR_LEVELS = [7, 4, 2] as const;
+const AVATAR_LEVELS = [10, 8, 6, 4, 2, 1] as const;
 
 export type DailyActivity = {
   date: string;
@@ -22,14 +23,22 @@ export type WeeklyProgress = {
 };
 
 export function getLevelProgress(xp: number) {
-  const level = 1 + Math.floor(xp / XP_PER_LEVEL);
-  const levelXp = xp % XP_PER_LEVEL;
-  const avatarLevel: 1 | (typeof AVATAR_LEVELS)[number] = AVATAR_LEVELS.find((threshold) => level >= threshold) ?? 1;
+  let level = 1;
+  let levelXp = xp;
+  let levelUpCost = FIRST_LEVEL_UP_XP;
+
+  while (levelXp >= levelUpCost) {
+    levelXp -= levelUpCost;
+    level += 1;
+    levelUpCost = Math.round(FIRST_LEVEL_UP_XP * LEVEL_UP_COST_MULTIPLIER ** (level - 1));
+  }
+
+  const avatarLevel = AVATAR_LEVELS.find((threshold) => level >= threshold) ?? 1;
   return {
     xp,
     level,
     levelXp,
-    xpToNextLevel: XP_PER_LEVEL - levelXp,
+    xpToNextLevel: levelUpCost - levelXp,
     avatarLevel,
   };
 }

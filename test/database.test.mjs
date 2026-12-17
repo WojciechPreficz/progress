@@ -174,6 +174,8 @@ test('progres ćwiczenia łączy zapisane serie z różnych planów, uwzględnia
 
     const older = await sessions.start(a);
     const [first, second] = (await sessions.getInProgress(older)).exercises;
+    await sessions.saveExerciseNote(older, first.id, 'Za łatwo');
+    assert.equal((await sessions.getInProgress(older)).exercises[1].note, null);
     await sessions.saveSet(older, first.id, 2, { weightG: 0, result: 25 });
     await sessions.saveSet(older, first.id, 1, { weightG: 0, result: 30 });
     await sessions.saveSet(older, second.id, 1, { weightG: 0, result: 31 });
@@ -190,6 +192,8 @@ test('progres ćwiczenia łączy zapisane serie z różnych planów, uwzględnia
     await sessions.discard(discarded);
     const active = await sessions.start(a);
     const [fifth] = (await sessions.getInProgress(active)).exercises;
+    assert.equal(fifth.note, null);
+    await assert.rejects(sessions.saveExerciseNote(active, first.id, 'Inny trening'), /nie jest dostępna/);
     await sessions.saveSet(active, fifth.id, 1, { weightG: 0, result: 45 });
 
     await workouts.archiveTemplate(a);
@@ -258,7 +262,7 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i wszystkie n
       ['protein', "Białko po treningu 'A'"],
       ['vitamin-d', 'Witamina D'],
     ]);
-    assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA user_version'))).user_version, 4);
+    assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA user_version'))).user_version, 5);
     assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA journal_mode'))).journal_mode, 'wal');
     assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA foreign_keys'))).foreign_keys, 1);
     assert.equal(
@@ -281,8 +285,11 @@ test('migracja z wersji 3 dodaje aktywną Witaminę D i zachowuje ustawienia ora
     await habits.setActive('creatine', false);
     await habits.setDone('protein', date, true);
     await habits.setDone('creatine', date, true);
-    // Migration 4 only inserts one row. Remove it to recreate the persisted v3 database.
-    await base.execAsync("DELETE FROM habits WHERE id = 'vitamin-d'; PRAGMA user_version = 3;");
+    await base.execAsync(`
+      ALTER TABLE session_exercises DROP COLUMN note;
+      DELETE FROM habits WHERE id = 'vitamin-d';
+      PRAGMA user_version = 3;
+    `);
   } finally {
     await base.closeAsync();
   }
@@ -499,7 +506,7 @@ test('migracje zachowują plan i zapis treningu z bazy v1 oraz dodają plany FBW
       id: 'legacy-session', name: 'Dawny plan', completedDate: '2026-12-15', isShort: 1,
       exercises: [{
         id: 'legacy-session-entry', exercise: { id: 'legacy-exercise', name: 'Dawne wspięcia', unit: 'reps' },
-        sets: 3, min: 10, max: 12, recordedSets: [{ number: 1, weightG: 1500, result: 11 }], previousSets: [],
+        sets: 3, min: 10, max: 12, note: null, recordedSets: [{ number: 1, weightG: 1500, result: 11 }], previousSets: [],
       }],
     });
 
@@ -527,7 +534,7 @@ test('migracje zachowują plan i zapis treningu z bazy v1 oraz dodają plany FBW
   }
 });
 
-test('sesja zachowuje serie po ponownym otwarciu, a wielokrotny zapis i zakończenie pozostają pojedyncze', async (context) => {
+test('sesja zachowuje serie i notatki po ponownym otwarciu, a wielokrotny zapis i zakończenie pozostają pojedyncze', async (context) => {
   const file = databaseFile(context);
   const first = openTestDatabase(file);
   let templateId;
@@ -557,6 +564,11 @@ test('sesja zachowuje serie po ponownym otwarciu, a wielokrotny zapis i zakończ
     await assert.rejects(sessions.finish(sessionId, true), /co najmniej jedną serię/);
 
     const [entry] = (await sessions.getInProgress(sessionId)).exercises;
+    assert.equal(entry.note, null);
+    await sessions.saveExerciseNote(sessionId, entry.id, 'Za łatwo');
+    await sessions.saveExerciseNote(sessionId, entry.id, '  ');
+    assert.equal((await sessions.getInProgress(sessionId)).exercises[0].note, null);
+    await sessions.saveExerciseNote(sessionId, entry.id, '  Za łatwo\nNastępnym razem wydłuż czas.  ');
     assert.equal(nextSetNumber(entry), 1);
     await assert.rejects(sessions.saveSet(sessionId, entry.id, 3, { weightG: 0, result: 30 }), /nie jest dostępna/);
     await assert.rejects(sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 2.5 }), /Sprawdź dane/);
@@ -577,6 +589,7 @@ test('sesja zachowuje serie po ponownym otwarciu, a wielokrotny zapis i zakończ
     const progress = createProgressRepository(database);
     const [entry] = (await sessions.getInProgress(sessionId)).exercises;
     assert.equal(entry.exercise.unit, 'seconds');
+    assert.equal(entry.note, 'Za łatwo\nNastępnym razem wydłuż czas.');
     assert.deepEqual(entry.recordedSets, [{ number: 1, weightG: 0, result: 30 }]);
     assert.equal(nextSetNumber(entry), 2);
     await sessions.saveSet(sessionId, entry.id, 2, { weightG: 0, result: 35 });
@@ -594,9 +607,11 @@ test('sesja zachowuje serie po ponownym otwarciu, a wielokrotny zapis i zakończ
     assert.equal(new Date(finish.finishedAt).toISOString(), finish.finishedAt);
     assert.equal(await sessions.getActive(), null);
     await assert.rejects(sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 31 }), /nie jest dostępna/);
+    await assert.rejects(sessions.saveExerciseNote(sessionId, entry.id, 'Po zakończeniu'), /nie jest dostępna/);
     await sessions.discard(sessionId);
 
     const before = await sessions.getCompleted(sessionId);
+    assert.equal(before.exercises[0].note, entry.note);
     await templates.saveTemplate({
       id: templateId, name: 'Zmieniony plan',
       exercises: [{ exercise: entry.exercise, sets: '4', min: '40', max: '60' }],

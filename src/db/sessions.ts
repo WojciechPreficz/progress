@@ -44,9 +44,10 @@ function groupSets(rows: SetRow[]) {
 async function loadExercises(db: ReadConnection, sessionId: string, includePrevious: boolean): Promise<SessionExercise[]> {
   const rows = await db.getAllAsync<{
     id: string; exerciseId: string; name: string; unit: TargetUnit; sets: number; min: number; max: number;
+    note: string | null;
   }>(`
     SELECT id, exercise_id AS exerciseId, exercise_name_snapshot AS name, target_unit AS unit,
-      target_sets AS sets, target_min AS min, target_max AS max
+      target_sets AS sets, target_min AS min, target_max AS max, note
     FROM session_exercises WHERE session_id = ? ORDER BY position
   `, [sessionId]);
 
@@ -196,6 +197,18 @@ export function createSessionRepository(database: ReturnType<typeof createDataba
           throw new SessionValidationError('Ta seria nie jest dostępna do edycji.');
         }
       }),
+
+    saveExerciseNote: (sessionId: string, entryId: string, note: string) => database.transaction(async (db) => {
+      const saved = await db.runAsync(`
+        UPDATE session_exercises SET note = ?
+        WHERE id = ? AND session_id = ? AND EXISTS (
+          SELECT 1 FROM workout_sessions WHERE id = session_exercises.session_id AND status = 'in_progress'
+        )
+      `, [note.trim() || null, entryId, sessionId]);
+      if (!saved.changes) {
+        throw new SessionValidationError('Ta notatka nie jest dostępna do edycji.');
+      }
+    }),
 
     finish: (id: string, allowShort: boolean) => database.transaction(async (db) => {
       const session = await db.getFirstAsync<{

@@ -9,11 +9,18 @@ import { XpBar } from '../../features/progress/xp-bar';
 import { ActionButton, colors, Screen, ui } from '../../features/ui';
 import { useWorkoutData } from '../../features/workouts/use-workout-data';
 
+const avatarSheet = require('../../../assets/avatars/transformations.png');
+const avatarSize = 96;
+const avatarScale = avatarSize / 432;
+
+// Positions of the square portraits within the sheet, above the printed captions.
 const avatars = {
-  1: require('../../../assets/avatars/level-1.png'),
-  2: require('../../../assets/avatars/level-2.png'),
-  4: require('../../../assets/avatars/level-4.png'),
-  7: require('../../../assets/avatars/level-7.png'),
+  1: { x: 41, y: 10, name: 'Strój startowy' },
+  2: { x: 552, y: 10, name: 'Iskra' },
+  4: { x: 1062, y: 10, name: 'Płomień' },
+  6: { x: 41, y: 512, name: 'Błyskawica' },
+  8: { x: 552, y: 512, name: 'Zaćmienie' },
+  10: { x: 1062, y: 512, name: 'Korona Świtu' },
 };
 
 function loadProgress() {
@@ -42,16 +49,23 @@ export default function CharacterScreen() {
   }
 
   const { character, currentWeek, history } = data;
+  const avatar = avatars[character.avatarLevel];
   return (
     <Screen>
       <View style={ui.card}>
         <View style={styles.profile}>
-          <Image
+          <View
             accessible
-            accessibilityLabel={`Awatar postaci od poziomu ${character.avatarLevel}`}
-            source={avatars[character.avatarLevel]}
+            accessibilityRole="image"
+            accessibilityLabel={`Awatar postaci: ${avatar.name}, od poziomu ${character.avatarLevel}`}
             style={styles.avatar}
-          />
+          >
+            <Image
+              source={avatarSheet}
+              resizeMode="stretch"
+              style={[styles.avatarSheet, { left: -avatar.x * avatarScale, top: -avatar.y * avatarScale }]}
+            />
+          </View>
           <View style={styles.stats}>
             <Text accessibilityRole="header" style={ui.heading}>Poziom {character.level}</Text>
             <Text style={ui.body}>{character.xp} XP łącznie</Text>
@@ -83,7 +97,8 @@ export default function CharacterScreen() {
 
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  avatar: { width: 96, height: 96, borderRadius: 16, backgroundColor: colors.selected },
+  avatar: { width: avatarSize, height: avatarSize, borderRadius: 16, backgroundColor: colors.selected, overflow: 'hidden' },
+  avatarSheet: { position: 'absolute', width: 1536 * avatarScale, height: 1024 * avatarScale },
   stats: { flex: 1, gap: 4 },
   week: { gap: 2 },
   achieved: { color: colors.accent, fontSize: 15, fontWeight: '700' },

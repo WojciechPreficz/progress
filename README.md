@@ -195,7 +195,9 @@ Przed poleceniami Expo w środowisku testowym ustawiono `$env:EXPO_NO_TELEMETRY 
 
 ## Etap 5. XP i postać
 
-**Dzisiaj** pokazuje licznik treningów i postęp poziomu. W zakładce **Postać** widać łączny XP, poziom, lokalny wariant awatara, cel bieżącego tygodnia i historię tygodni z aktywnością. Awatar zmienia wygląd na poziomach 2, 4 i 7.
+**Dzisiaj** pokazuje licznik treningów i postęp poziomu. W zakładce **Postać** widać łączny XP, poziom, lokalny wariant awatara, cel bieżącego tygodnia i historię tygodni z aktywnością. Awatar ma formę startową na poziomie 1, a kolejne formy odblokowują się na poziomach 2, 4, 6, 8 i 10.
+
+Awans na poziom 2 kosztuje 100 XP. Koszt każdego kolejnego awansu rośnie o 25% przed zaokrągleniem do pełnego XP. Poziom 3 wymaga 225 XP łącznie, a poziom 10 wymaga 2 579 XP.
 
 XP wynika z istniejących zapisów SQLite. Ukończony trening, także skrócony, daje 40 XP, a drugi w tygodniu dodatkowe 20 XP. Każde odhaczenie nawyku, w tym Witaminy D, daje 2 XP. Dwa treningi i 21 odhaczeń w jednym tygodniu dają 142 XP. Cofnięcie odhaczenia lub usunięcie treningu przelicza postęp, w tym premię, poziom i awatar. Ukrycie nawyku zachowuje XP za zapisane odhaczenia.
 

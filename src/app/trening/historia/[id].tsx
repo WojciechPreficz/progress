@@ -56,13 +56,16 @@ function CompletedWorkout({ id }: { id: string }) {
     <Screen>
       <Stack.Screen options={{ title: session.name }} />
       <Text style={ui.body}>{formatLocalDate(session.completedDate)}{session.isShort ? ' · Trening skrócony' : ''}</Text>
-      {session.exercises.map(({ id: exerciseId, exercise, recordedSets }) => (
+      {session.exercises.map(({ id: exerciseId, exercise, note, recordedSets }) => (
         <View key={exerciseId} style={ui.card}>
           <Text accessibilityRole="header" style={ui.label}>{exercise.name}</Text>
           {recordedSets.length === 0 && <Text style={ui.muted}>Bez zapisanych serii</Text>}
           {recordedSets.map((set) => (
             <Text key={set.number} style={ui.body}>{`Seria ${set.number} · ${describeSet(set, exercise)}`}</Text>
           ))}
+          {note && (
+            <Text style={ui.body}><Text style={ui.label}>Notatka </Text>{note}</Text>
+          )}
         </View>
       ))}
       <ActionButton label="Historia treningów" variant="secondary" disabled={action.busy} onPress={openHistory} />

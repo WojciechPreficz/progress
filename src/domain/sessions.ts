@@ -8,6 +8,7 @@ export type SetValues = { weightG: number; result: number };
 export type WorkoutSet = SetValues & { number: number };
 
 export type SessionExercise = TemplateExercise & {
+  note: string | null;
   recordedSets: WorkoutSet[];
   previousSets: WorkoutSet[];
 };

@@ -35,17 +35,20 @@ test('premie rozliczają się osobno w tygodniach, a po przerwie widać histori�
 });
 
 test('pasek poziomu i wariant awatara zmieniają się na właściwych progach XP', () => {
-  for (const [xp, level, levelXp, xpToNextLevel, avatarLevel] of [
-    [0, 1, 0, 100, 1],
-    [99, 1, 99, 1, 1],
-    [100, 2, 0, 100, 2],
-    [200, 3, 0, 100, 2],
-    [299, 3, 99, 1, 2],
-    [300, 4, 0, 100, 4],
-    [599, 6, 99, 1, 4],
-    [600, 7, 0, 100, 7],
-    [700, 8, 0, 100, 7],
-  ]) {
-    assert.deepEqual(getLevelProgress(xp), { xp, level, levelXp, xpToNextLevel, avatarLevel });
+  const thresholds = [0, 100, 225, 381, 576, 820, 1125, 1506, 1983, 2579, 3324, 4255];
+  const avatars = [1, 2, 2, 4, 4, 6, 6, 8, 8, 10, 10];
+
+  for (const [index, avatarLevel] of avatars.entries()) {
+    const level = index + 1;
+    const startXp = thresholds[index];
+    const levelUpCost = thresholds[index + 1] - startXp;
+
+    assert.deepEqual(getLevelProgress(startXp), {
+      xp: startXp, level, levelXp: 0, xpToNextLevel: levelUpCost, avatarLevel,
+    });
+    const lastXp = thresholds[index + 1] - 1;
+    assert.deepEqual(getLevelProgress(lastXp), {
+      xp: lastXp, level, levelXp: levelUpCost - 1, xpToNextLevel: 1, avatarLevel,
+    });
   }
 });

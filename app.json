@@ -3,7 +3,7 @@
     "name": "Forma RPG",
     "slug": "forma-rpg",
     "scheme": "forma-rpg",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "platforms": [
@@ -16,7 +16,7 @@
     ],
     "android": {
       "package": "pl.wojtek.formarpg",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
