@@ -1,5 +1,6 @@
-import { useState, useSyncExternalStore } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { type ComponentRef, useRef, useState, useSyncExternalStore } from 'react';
+import { Keyboard, KeyboardAvoidingView, Linking, Pressable, type ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { reminderSettings } from '../../db/database';
 import { ReminderSettingsError, workoutDays, type ReminderSettings } from '../../domain/reminders';
@@ -10,6 +11,7 @@ import { useWorkoutData } from '../../features/workouts/use-workout-data';
 import { reminderStatus, syncReminders } from '../../platform/reminders';
 
 export default function RemindersScreen() {
+  const headerHeight = useHeaderHeight();
   const { data, failed, retry } = useWorkoutData(reminderSettings.get);
   if (failed) {
     return <AppStatus title="Nie udało się wczytać przypomnień" onRetry={retry} />;
@@ -17,10 +19,15 @@ export default function RemindersScreen() {
   if (!data) {
     return <AppStatus title="Wczytywanie przypomnień…" />;
   }
-  return <ReminderForm initialSettings={data} />;
+  return (
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={ui.screen}>
+      <ReminderForm initialSettings={data} />
+    </KeyboardAvoidingView>
+  );
 }
 
 function ReminderForm({ initialSettings }: { initialSettings: ReminderSettings }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [saved, setSaved] = useState(initialSettings);
   const [draft, setDraft] = useState(initialSettings);
   const [showSaved, setShowSaved] = useState(false);
@@ -28,6 +35,26 @@ function ReminderForm({ initialSettings }: { initialSettings: ReminderSettings }
   const { busy, error, run } = useSaveAction((problem) => (
     problem instanceof ReminderSettingsError ? problem.message : undefined
   ));
+
+  function revealFocusedTime() {
+    const scrollView = scroll.current;
+    const viewport = scrollView?.getNativeScrollRef();
+    const input = TextInput.State.currentlyFocusedInput();
+    const keyboard = Keyboard.metrics();
+    if (!scrollView || !viewport || !input || !keyboard || !viewport.contains(input)) {
+      return;
+    }
+
+    const viewportBounds = viewport.getBoundingClientRect();
+    const inputBounds = input.getBoundingClientRect();
+    const margin = 12;
+    const visibleBottom = Math.min(viewportBounds.bottom, keyboard.screenY);
+    const bottomOverlap = inputBounds.bottom + margin - visibleBottom;
+    const scrollBy = bottomOverlap > 0 ? bottomOverlap : Math.min(0, inputBounds.top - viewportBounds.top - margin);
+    if (Math.abs(scrollBy) >= 1) {
+      scrollView.scrollTo({ y: Math.max(0, viewport.scrollTop + scrollBy) });
+    }
+  }
 
   function change(values: Partial<ReminderSettings>) {
     setDraft((current) => ({ ...current, ...values }));
@@ -44,7 +71,7 @@ function ReminderForm({ initialSettings }: { initialSettings: ReminderSettings }
   }
 
   return (
-    <Screen>
+    <Screen ref={scroll} onKeyboardDidShow={revealFocusedTime} onLayout={revealFocusedTime}>
       <Text style={ui.muted}>Godzina dostarczenia przypomnienia jest orientacyjna.</Text>
       <View style={ui.card}>
         <SettingSwitch label="Przypomnienia o treningu" value={draft.workoutEnabled} disabled={busy}
@@ -66,13 +93,13 @@ function ReminderForm({ initialSettings }: { initialSettings: ReminderSettings }
             );
           })}
         </View>
-        <TimeField label="Godzina treningu" time={draft.workoutTime} disabled={busy}
+        <TimeField label="Godzina treningu" time={draft.workoutTime} disabled={busy} onFocus={revealFocusedTime}
           onChange={(workoutTime) => change({ workoutTime })} />
       </View>
       <View style={ui.card}>
         <SettingSwitch label="Przypomnienia o nawykach" value={draft.habitsEnabled} disabled={busy}
           onValueChange={(habitsEnabled) => change({ habitsEnabled })} />
-        <TimeField label="Codzienna godzina nawyków" time={draft.habitTime} disabled={busy}
+        <TimeField label="Codzienna godzina nawyków" time={draft.habitTime} disabled={busy} onFocus={revealFocusedTime}
           onChange={(habitTime) => change({ habitTime })} />
       </View>
       <ActionButton label="Zapisz przypomnienia" disabled={busy}
@@ -100,18 +127,19 @@ function ReminderForm({ initialSettings }: { initialSettings: ReminderSettings }
   );
 }
 
-function TimeField({ label, time, disabled, onChange }: {
+function TimeField({ label, time, disabled, onChange, onFocus }: {
   label: string;
   time: string | null;
   disabled: boolean;
   onChange: (time: string | null) => void;
+  onFocus: () => void;
 }) {
   return (
     <View style={ui.field}>
       <Text style={ui.label}>{label}</Text>
       <TextInput accessibilityLabel={label} accessibilityHint="Format 24-godzinny, na przykład 18:30"
         autoCapitalize="none" autoCorrect={false} maxLength={5} editable={!disabled}
-        onChangeText={(text) => onChange(text || null)} placeholder="GG:MM" placeholderTextColor={colors.muted}
+        onChangeText={(text) => onChange(text || null)} onFocus={onFocus} placeholder="GG:MM" placeholderTextColor={colors.muted}
         selectTextOnFocus style={ui.input} value={time ?? ''} />
     </View>
   );

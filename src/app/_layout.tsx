@@ -1,4 +1,5 @@
 import { Tabs, type ErrorBoundaryProps } from 'expo-router';
+import { PlatformPressable } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
@@ -70,7 +71,10 @@ export default function RootLayout() {
           tabBarInactiveTintColor: colors.muted,
           tabBarIconStyle: { display: 'none' },
           tabBarLabelStyle: { fontSize: 13, fontWeight: '700' },
-          tabBarItemStyle: { justifyContent: 'center', minHeight: 48 },
+          tabBarItemStyle: { minHeight: 48 },
+          tabBarButton: ({ style, ...props }) => (
+            <PlatformPressable {...props} style={[style, { justifyContent: 'center' }]} />
+          ),
           tabBarLabelPosition: 'below-icon',
         }}
       >

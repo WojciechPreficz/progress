@@ -12,10 +12,12 @@ export const colors = {
   danger: '#A12A28',
 };
 
-export function Screen({ children, ref }: PropsWithChildren<Pick<ComponentProps<typeof ScrollView>, 'ref'>>) {
+type ScreenProps = PropsWithChildren<Pick<ComponentProps<typeof ScrollView>, 'ref' | 'onLayout' | 'onKeyboardDidShow'>>;
+
+export function Screen({ children, ...props }: ScreenProps) {
   return (
     <ScrollView
-      ref={ref}
+      {...props}
       keyboardShouldPersistTaps="handled"
       style={ui.screen}
       contentContainerStyle={ui.content}

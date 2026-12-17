@@ -32,9 +32,14 @@ if (System.getProperty("os.name").startsWith("Windows")) {
           // React Native supplies the app's CMake path later in the build configuration.
           if (cmake.path != null || isApp) {
             def directoryName = nativeProject.name.replaceFirst("^react-native-", "")
-            def stagingPath = isApp ? "../build" : "../.cache/cxx/${directoryName}"
+            def stagingDirectory = rootProject.file("../.cache/cxx/${directoryName}")
+            if (isApp) {
+              // Keep RelWithDebInfo object paths short without sharing output between checkouts.
+              def checkoutId = Integer.toUnsignedString(rootProject.projectDir.absolutePath.hashCode(), 36)
+              stagingDirectory = new File(gradle.gradleUserHomeDir, "cxx/${checkoutId}")
+            }
             def objectPathLimit = isApp ? 255 : 235
-            cmake.buildStagingDirectory = rootProject.file(stagingPath)
+            cmake.buildStagingDirectory = stagingDirectory
             android.defaultConfig.externalNativeBuild.cmake.arguments("-DCMAKE_OBJECT_PATH_MAX=${objectPathLimit}")
           }
         }

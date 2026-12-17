@@ -56,7 +56,7 @@ Po ustawieniu `JAVA_HOME` i `ANDROID_HOME` uruchom w katalogu repozytorium.
 
 Wynikowy plik to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-Na Windows Gradle zapisuje pliki pośrednie CMake w krótkich ścieżkach `build/` dla aplikacji i `.cache/cxx/` dla bibliotek. Ustawia też limit długości ścieżek do plików obiektowych. Rozwiązuje to problemy Ninja z długimi ścieżkami podczas kompilacji zależności i kodu generowanego w etapie 1. [Kompilacja Androida na Windows](https://docs.swmansion.com/react-native-reanimated/docs/guides/building-on-windows/) · [Limit ścieżek CMake](https://cmake.org/cmake/help/latest/variable/CMAKE_OBJECT_PATH_MAX.html)
+Na Windows Gradle zapisuje pliki pośrednie CMake aplikacji w `cxx/` w katalogu użytkownika Gradle, zwykle `~/.gradle/`. Pliki bibliotek trafiają do `.cache/cxx/` w projekcie. Krótsze ścieżki i limit długości nazw plików obiektowych pozwalają Ninja skompilować kod natywny w wariantach debug i release. [Kompilacja Androida na Windows](https://docs.swmansion.com/react-native-reanimated/docs/guides/building-on-windows/) · [Limit ścieżek CMake](https://cmake.org/cmake/help/latest/variable/CMAKE_OBJECT_PATH_MAX.html)
 
 Gradle podpisuje APK debug lokalnym kluczem z `~/.android/debug.keystore`. Jeśli istnieje `android/app/debug.keystore` z wcześniejszej konfiguracji, Gradle używa go, aby zachować podpis już zbudowanych APK debug. [Podpisywanie wersji debug](https://developer.android.com/studio/publish/app-signing#debug-mode)
 
@@ -267,3 +267,43 @@ Przy braku zgody użyj przycisku **Otwórz ustawienia Androida** i zezwól na po
 | Zgoda na Androidzie 13 lub nowszym | Przy świeżej instalacji prośba pojawia się po włączeniu i zapisaniu pierwszego przypomnienia. Po odmowie ustawienia pozostają zapisane i widać przycisk do ustawień Androida. Po przyznaniu zgody i powrocie harmonogram działa. |
 | Zmiana i wyłączenie harmonogramu | Zmień dzień lub godzinę treningu i zapisz te same ustawienia ponownie. Pozostają pojedyncze wpisy dla aktualnych dni oraz godzin. Po wyłączeniu treningu codzienny harmonogram nawyków nadal działa. Po wyłączeniu nawyków ich harmonogram również znika. |
 | Dostarczenie i nawigacja | Sprawdź dostarczenie przy zablokowanym ekranie, w trybie samolotowym i po ponownym uruchomieniu telefonu. Dotknij obu rodzajów przypomnień przy uruchomionej aplikacji i po jej zamknięciu z listy ostatnich aplikacji. Każde otwiera właściwy ekran. |
+
+## Etap 9. Podpisane APK i test aktualizacji
+
+Wersja release ma identyfikator `pl.wojtek.formarpg`. Skopiuj oba pliki APK z `build/etap-9/` na telefon. Zainstaluj `Forma-RPG-1.0.0.apk`, zapisz trening i otwórz historię. Potem otwórz `Forma-RPG-1.0.1.apk` i potwierdź aktualizację istniejącej aplikacji. Sprawdź zapis w historii. W trybie samolotowym rozpocznij trening, zapisz serię, zakończ trening i otwórz historię z nowym wpisem.
+
+Jeśli używasz USB, po ustawieniu środowiska Androida i zaakceptowaniu debugowania wykonaj kolejno poniższe polecenia. Zapisz przykładowy trening między instalacjami. [Dokumentacja ADB](https://developer.android.com/tools/adb)
+
+```powershell
+adb install .\build\etap-9\Forma-RPG-1.0.0.apk
+adb install -r .\build\etap-9\Forma-RPG-1.0.1.apk
+```
+
+### Budowanie kolejnego wydania
+
+W prywatnym pliku `~/.gradle/gradle.properties` są potrzebne cztery właściwości.
+
+| Właściwość | Wartość |
+| --- | --- |
+| `FORMA_RPG_RELEASE_STORE_FILE` | Bezwzględna ścieżka do magazynu klucza wydania. W ścieżce Windows stosuj ukośniki `/`. |
+| `FORMA_RPG_RELEASE_STORE_PASSWORD` | Hasło magazynu klucza. |
+| `FORMA_RPG_RELEASE_KEY_ALIAS` | Alias klucza `forma-rpg-release`. |
+| `FORMA_RPG_RELEASE_KEY_PASSWORD` | Hasło klucza. W użytym magazynie PKCS12 jest takie samo jak hasło magazynu. |
+
+Magazyn klucza na tym komputerze jest w `%LOCALAPPDATA%\FormaRPG\signing\forma-rpg-release.p12`, a jego lokalna kopia w `%USERPROFILE%\FormaRPG-key-backup\forma-rpg-release.p12`. Trzymaj klucz i hasła poza repozytorium. Dla każdej kolejnej wersji zwiększ `versionCode` w `android/app/build.gradle` i dopasuj wartości w `app.json`. Do aktualizacji istniejącej aplikacji używaj tego samego identyfikatora pakietu i klucza. [Konfiguracja podpisu Expo](https://docs.expo.dev/guides/local-app-production/) · [Podpisywanie aplikacji Android](https://developer.android.com/studio/publish/app-signing)
+
+Z katalogu repozytorium zbuduj APK po ustawieniu `JAVA_HOME` i `ANDROID_HOME` zgodnie z sekcją uruchamiania przez USB. Wynik znajdziesz w `android/app/build/outputs/apk/release/app-release.apk`. [Budowanie APK z wiersza poleceń](https://developer.android.com/build/building-cmdline) · [Weryfikacja podpisu przez apksigner](https://developer.android.com/tools/apksigner)
+
+```powershell
+.\android\gradlew.bat -p android :app:assembleRelease --console=plain
+& "$env:ANDROID_HOME\build-tools\37.0.0\apksigner.bat" verify --print-certs .\android\app\build\outputs\apk\release\app-release.apk
+```
+
+### Weryfikacja etapu 9
+
+| Sprawdzenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test` | Sprawdzenie typów i lint przeszły. Wszystkie 27 testów przeszło, w tym testy zachowania danych podczas migracji baz w wersjach 1 i 3. |
+| `:app:assembleRelease` | Obie kompilacje zakończone powodzeniem. APK 1.0.0 ma `versionCode` 1, a APK 1.0.1 ma `versionCode` 2. |
+| `apksigner verify --verbose --print-certs` i zawartość APK | Oba pliki mają identyfikator `pl.wojtek.formarpg`, ten sam certyfikat i osadzony pakiet Hermes. Oba obsługują `arm64-v8a`, `armeabi-v7a`, `x86` i `x86_64`. |
+| `adb devices -l` | Lista urządzeń była pusta. Uruchomienie na telefonie, zachowanie historii po aktualizacji i trening w trybie samolotowym czekają na sprawdzenie na urządzeniu. |

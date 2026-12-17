@@ -68,6 +68,17 @@ react {
  */
 def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBuilds') ?: false).toBoolean()
 
+def releaseSigningProperties = [
+    'FORMA_RPG_RELEASE_STORE_FILE',
+    'FORMA_RPG_RELEASE_STORE_PASSWORD',
+    'FORMA_RPG_RELEASE_KEY_ALIAS',
+    'FORMA_RPG_RELEASE_KEY_PASSWORD',
+]
+def releaseSigning = releaseSigningProperties.collectEntries { name ->
+    [(name): providers.gradleProperty(name).orNull]
+}
+def missingReleaseSigningProperties = releaseSigningProperties.findAll { !releaseSigning[it] }
+
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
  *
@@ -92,8 +103,8 @@ android {
         applicationId 'pl.wojtek.formarpg'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 3
+        versionName "1.0.2"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -104,6 +115,14 @@ android {
                 storeFile localDebugKeystore
             }
         }
+        release {
+            if (missingReleaseSigningProperties.isEmpty()) {
+                storeFile file(releaseSigning.FORMA_RPG_RELEASE_STORE_FILE)
+                storePassword releaseSigning.FORMA_RPG_RELEASE_STORE_PASSWORD
+                keyAlias releaseSigning.FORMA_RPG_RELEASE_KEY_ALIAS
+                keyPassword releaseSigning.FORMA_RPG_RELEASE_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
@@ -111,9 +130,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
@@ -130,6 +147,14 @@ android {
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+}
+
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    doFirst {
+        if (!missingReleaseSigningProperties.isEmpty()) {
+            throw new GradleException("Set ${missingReleaseSigningProperties.join(', ')} in the private Gradle user gradle.properties to build Forma RPG release.")
+        }
     }
 }
 

@@ -78,18 +78,21 @@ export function ExercisePhoto({ exercise, thumbnail = false }: { exercise: Exerc
   if (!reference) {
     return null;
   }
+  const { width, height } = Image.resolveAssetSource(reference.photo) ?? {};
+  const aspectRatio = width && height ? width / height : 1.55;
   return (
     <Image
       accessible={!thumbnail}
       accessibilityLabel={`Zdjęcie ćwiczenia: ${exercise.name}`}
       resizeMode="contain"
       source={reference.photo}
-      style={thumbnail ? styles.thumbnail : styles.photo}
+      style={thumbnail ? styles.thumbnail : [styles.photo, { aspectRatio }]}
     />
   );
 }
 
 const styles = StyleSheet.create({
   thumbnail: { width: 64, height: 64, borderRadius: 8, backgroundColor: colors.surface },
-  photo: { width: '100%', aspectRatio: 1.55, borderRadius: 10, backgroundColor: colors.surface },
+  // Override the bundled image's intrinsic height so aspectRatio can size it to the card.
+  photo: { width: '100%', height: 'auto', borderRadius: 10, backgroundColor: colors.surface },
 });
