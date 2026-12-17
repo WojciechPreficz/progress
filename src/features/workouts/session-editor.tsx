@@ -1,15 +1,15 @@
 import { type ComponentRef, useRef, useState } from 'react';
-import { Alert, Pressable, type ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, type ScrollView, Text, View } from 'react-native';
 
 import { sessions } from '../../db/database';
 import { formatKilograms, nextSetNumber, parseSetValues, type SessionExercise, type SessionSummary, type SetValues } from '../../domain/sessions';
-import { ActionButton, ActionError, colors, NumericField, Screen, ui } from '../ui';
+import { ActionButton, ActionError, NumericField, Screen, ui } from '../ui';
+import { ExerciseNoteHeader, useExerciseNoteEditor } from './exercise-note-editor';
 import { ExercisePhoto, referenceFor } from './exercise-photos';
 import { useSessionAction } from './session-actions';
 import { describeSet, resultUnit } from './session-display';
 
 type SetSelection = { entryId: string; number: number };
-type NoteDraft = { entryId: string; text: string; submitted?: boolean };
 
 type EditorProps = {
   session: SessionSummary & { exercises: SessionExercise[] };
@@ -21,11 +21,10 @@ type EditorProps = {
 export function SessionEditor({ session, refresh, onComplete, onDiscard }: EditorProps) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [pickedSet, setPickedSet] = useState<SetSelection>();
-  const [noteDraft, setNoteDraft] = useState<NoteDraft>();
   const save = useSessionAction();
-  const saveNote = useSessionAction();
+  const noteEditor = useExerciseNoteEditor(session.id, refresh);
   const close = useSessionAction();
-  const busy = save.busy || saveNote.busy || close.busy;
+  const busy = save.busy || noteEditor.busy || close.busy;
 
   const first = session.exercises.find((entry) => nextSetNumber(entry) !== undefined);
   const entry = pickedSet ? session.exercises.find(({ id }) => id === pickedSet.entryId) : first;
@@ -61,72 +60,31 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
     <Screen ref={scroll}>
       <Text style={ui.body} accessibilityLiveRegion="polite">Zapisane serie {recorded} / {planned}</Text>
       {entry && number !== undefined && (
-        <SetEditor
-          key={`${entry.id}-${number}`}
-          entry={entry}
-          number={number}
-          busy={busy}
-          error={save.error}
-          onSave={(values) => void save.run(async () => {
-            await sessions.saveSet(session.id, entry.id, number, values);
-            await refresh();
-            chooseSet();
-          }, 'Nie udało się zapisać serii. Spróbuj ponownie.')}
-          onCancel={pickedSet ? () => chooseSet() : undefined}
-        />
+        <View style={ui.card}>
+          <ExerciseNoteHeader key={entry.id} entry={entry} editor={noteEditor} busy={busy} large />
+          <SetEditor
+            key={`${entry.id}-${number}`}
+            entry={entry}
+            number={number}
+            busy={busy}
+            error={save.error}
+            onSave={(values) => void save.run(async () => {
+              await sessions.saveSet(session.id, entry.id, number, values);
+              await refresh();
+              chooseSet();
+            }, 'Nie udało się zapisać serii. Spróbuj ponownie.')}
+            onCancel={pickedSet ? () => chooseSet() : undefined}
+          />
+        </View>
       )}
       {session.exercises.map((exercise) => {
         const next = nextSetNumber(exercise);
-        const showingNext = entry?.id === exercise.id && number === next;
-        const editingNote = noteDraft?.entryId === exercise.id ? noteDraft : undefined;
-        const noteAction = editingNote ? 'Zamknij' : exercise.note ? 'Edytuj' : 'Dodaj';
+        const editingSet = entry?.id === exercise.id && number !== undefined;
         return (
           <View key={exercise.id} style={ui.card}>
-            <View style={styles.exerciseHeader}>
-              <Text accessibilityRole="header" style={[ui.label, styles.exerciseTitle]}>{exercise.exercise.name}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${noteAction} notatkę do ćwiczenia ${exercise.exercise.name}`}
-                accessibilityState={{ disabled: busy, expanded: Boolean(editingNote) }}
-                disabled={busy}
-                hitSlop={8}
-                onPress={() => setNoteDraft(editingNote ? undefined : { entryId: exercise.id, text: exercise.note ?? '' })}
-                style={({ pressed }) => [
-                  styles.noteToggle, Boolean(exercise.note) && ui.secondaryButton, (pressed || busy) && ui.faded,
-                ]}
-              >
-                <Text style={styles.noteIcon}>{editingNote ? '−' : '+'}</Text>
-              </Pressable>
-            </View>
-            {editingNote && (
-              <View style={ui.field}>
-                <TextInput
-                  accessibilityLabel={`Notatka do ćwiczenia ${exercise.exercise.name}`}
-                  autoFocus
-                  editable={!busy}
-                  multiline
-                  onChangeText={(text) => setNoteDraft({ ...editingNote, text })}
-                  placeholder="Wpisz notatkę"
-                  placeholderTextColor={colors.muted}
-                  style={[ui.input, styles.noteInput]}
-                  value={editingNote.text}
-                />
-                <ActionError message={editingNote.submitted ? saveNote.error : ''} />
-                <ActionButton
-                  label="Zapisz notatkę"
-                  variant="secondary"
-                  disabled={busy}
-                  onPress={() => {
-                    setNoteDraft({ ...editingNote, submitted: true });
-                    void saveNote.run(async () => {
-                      await sessions.saveExerciseNote(session.id, exercise.id, editingNote.text);
-                      await refresh();
-                      setNoteDraft(undefined);
-                    }, 'Nie udało się zapisać notatki. Spróbuj ponownie.');
-                  }}
-                />
-              </View>
-            )}
+            {editingSet ? (
+              <Text accessibilityRole="header" style={ui.label}>{exercise.exercise.name}</Text>
+            ) : <ExerciseNoteHeader entry={exercise} editor={noteEditor} busy={busy} />}
             <Text style={ui.muted}>Zapisane serie {exercise.recordedSets.length} / {exercise.sets}</Text>
             {exercise.recordedSets.map((set) => {
               const description = describeSet(set, exercise.exercise);
@@ -141,7 +99,7 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
                 />
               );
             })}
-            {next !== undefined && !showingNext && (
+            {next !== undefined && !(editingSet && number === next) && (
               <ActionButton
                 accessibilityLabel={`Otwórz serię ${next}, ${exercise.exercise.name}`}
                 label={`Otwórz serię ${next}`}
@@ -197,8 +155,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
   }
 
   return (
-    <View style={ui.card}>
-      <Text accessibilityRole="header" style={ui.heading}>{exercise.name}</Text>
+    <>
       <Text style={ui.body}>{`${saved ? 'Edycja serii' : 'Seria'} ${number} z ${entry.sets} · cel ${target} ${resultUnit(exercise)}`}</Text>
       <ExercisePhoto exercise={exercise} thumbnail />
       {previous && (
@@ -227,14 +184,6 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
       <ActionError message={inputError || error} />
       <ActionButton label="Zapisz serię" disabled={busy} onPress={submit} />
       {onCancel && <ActionButton label="Zamknij edycję" variant="secondary" disabled={busy} onPress={onCancel} />}
-    </View>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  exerciseTitle: { flex: 1 },
-  noteToggle: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  noteIcon: { color: colors.accent, fontSize: 22, fontWeight: '700' },
-  noteInput: { minHeight: 72, paddingVertical: 10, fontSize: 16, textAlignVertical: 'top' },
-});

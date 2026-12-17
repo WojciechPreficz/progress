@@ -6,6 +6,7 @@ import { sessions } from '../../../db/database';
 import { formatLocalDate } from '../../../domain/dates';
 import { AppStatus } from '../../../features/app-status';
 import { ActionButton, ActionError, Screen, ui } from '../../../features/ui';
+import { ExerciseNoteHeader, useExerciseNoteEditor } from '../../../features/workouts/exercise-note-editor';
 import { useSessionAction } from '../../../features/workouts/session-actions';
 import { describeSet } from '../../../features/workouts/session-display';
 import { useWorkoutData } from '../../../features/workouts/use-workout-data';
@@ -18,8 +19,10 @@ export default function CompletedWorkoutRoute() {
 function CompletedWorkout({ id }: { id: string }) {
   const router = useRouter();
   const load = useCallback(() => sessions.getCompleted(id), [id]);
-  const { data: session, failed, retry } = useWorkoutData(load);
+  const { data: session, failed, refresh, retry } = useWorkoutData(load);
   const action = useSessionAction();
+  const noteEditor = useExerciseNoteEditor(id, refresh);
+  const busy = action.busy || noteEditor.busy;
 
   function openHistory() {
     router.dismissTo('/trening/historia');
@@ -56,21 +59,21 @@ function CompletedWorkout({ id }: { id: string }) {
     <Screen>
       <Stack.Screen options={{ title: session.name }} />
       <Text style={ui.body}>{formatLocalDate(session.completedDate)}{session.isShort ? ' · Trening skrócony' : ''}</Text>
-      {session.exercises.map(({ id: exerciseId, exercise, note, recordedSets }) => (
-        <View key={exerciseId} style={ui.card}>
-          <Text accessibilityRole="header" style={ui.label}>{exercise.name}</Text>
-          {recordedSets.length === 0 && <Text style={ui.muted}>Bez zapisanych serii</Text>}
-          {recordedSets.map((set) => (
-            <Text key={set.number} style={ui.body}>{`Seria ${set.number} · ${describeSet(set, exercise)}`}</Text>
+      {session.exercises.map((entry) => (
+        <View key={entry.id} style={ui.card}>
+          <ExerciseNoteHeader entry={entry} editor={noteEditor} busy={busy} />
+          {entry.recordedSets.length === 0 && <Text style={ui.muted}>Bez zapisanych serii</Text>}
+          {entry.recordedSets.map((set) => (
+            <Text key={set.number} style={ui.body}>{`Seria ${set.number} · ${describeSet(set, entry.exercise)}`}</Text>
           ))}
-          {note && (
-            <Text style={ui.body}><Text style={ui.label}>Notatka </Text>{note}</Text>
+          {entry.note && (
+            <Text style={ui.body}><Text style={ui.label}>Notatka </Text>{entry.note}</Text>
           )}
         </View>
       ))}
-      <ActionButton label="Historia treningów" variant="secondary" disabled={action.busy} onPress={openHistory} />
+      <ActionButton label="Historia treningów" variant="secondary" disabled={busy} onPress={openHistory} />
       <ActionError message={action.error} />
-      <ActionButton label="Usuń wpis z historii" variant="danger" disabled={action.busy} onPress={deleteSession} />
+      <ActionButton label="Usuń wpis z historii" variant="danger" disabled={busy} onPress={deleteSession} />
     </Screen>
   );
 }

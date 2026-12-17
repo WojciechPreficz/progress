@@ -190,6 +190,7 @@ test('progres ćwiczenia łączy zapisane serie z różnych planów, uwzględnia
     const [fourth] = (await sessions.getInProgress(discarded)).exercises;
     await sessions.saveSet(discarded, fourth.id, 1, { weightG: 8000, result: 12 });
     await sessions.discard(discarded);
+    await assert.rejects(sessions.saveExerciseNote(discarded, fourth.id, 'Odrzucony trening'), /nie jest dostępna/);
     const active = await sessions.start(a);
     const [fifth] = (await sessions.getInProgress(active)).exercises;
     assert.equal(fifth.note, null);
@@ -502,13 +503,16 @@ test('migracje zachowują plan i zapis treningu z bazy v1 oraz dodają plany FBW
       exercise: { id: 'legacy-exercise', name: 'Wspięcia', unit: 'reps' },
       sets: 3, min: 10, max: 14,
     }]);
-    assert.deepEqual(await createSessionRepository(database).getCompleted('legacy-session'), {
+    const sessions = createSessionRepository(database);
+    assert.deepEqual(await sessions.getCompleted('legacy-session'), {
       id: 'legacy-session', name: 'Dawny plan', completedDate: '2026-12-15', isShort: 1,
       exercises: [{
         id: 'legacy-session-entry', exercise: { id: 'legacy-exercise', name: 'Dawne wspięcia', unit: 'reps' },
         sets: 3, min: 10, max: 12, note: null, recordedSets: [{ number: 1, weightG: 1500, result: 11 }], previousSets: [],
       }],
     });
+    await sessions.saveExerciseNote('legacy-session', 'legacy-session-entry', 'Za łatwo');
+    assert.equal((await sessions.getCompleted('legacy-session')).exercises[0].note, 'Za łatwo');
 
     const a = await repository.getTemplate('fbw-a');
     const b = await repository.getTemplate('fbw-b');
@@ -607,11 +611,16 @@ test('sesja zachowuje serie i notatki po ponownym otwarciu, a wielokrotny zapis 
     assert.equal(new Date(finish.finishedAt).toISOString(), finish.finishedAt);
     assert.equal(await sessions.getActive(), null);
     await assert.rejects(sessions.saveSet(sessionId, entry.id, 1, { weightG: 0, result: 31 }), /nie jest dostępna/);
-    await assert.rejects(sessions.saveExerciseNote(sessionId, entry.id, 'Po zakończeniu'), /nie jest dostępna/);
     await sessions.discard(sessionId);
 
+    const completed = await sessions.getCompleted(sessionId);
+    assert.equal(completed.exercises[0].note, entry.note);
+    await sessions.saveExerciseNote(sessionId, entry.id, 'Notatka poprawiona po treningu');
     const before = await sessions.getCompleted(sessionId);
-    assert.equal(before.exercises[0].note, entry.note);
+    assert.deepEqual(before, {
+      ...completed,
+      exercises: [{ ...completed.exercises[0], note: 'Notatka poprawiona po treningu' }],
+    });
     await templates.saveTemplate({
       id: templateId, name: 'Zmieniony plan',
       exercises: [{ exercise: entry.exercise, sets: '4', min: '40', max: '60' }],

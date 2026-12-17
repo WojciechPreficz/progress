@@ -202,7 +202,7 @@ export function createSessionRepository(database: ReturnType<typeof createDataba
       const saved = await db.runAsync(`
         UPDATE session_exercises SET note = ?
         WHERE id = ? AND session_id = ? AND EXISTS (
-          SELECT 1 FROM workout_sessions WHERE id = session_exercises.session_id AND status = 'in_progress'
+          SELECT 1 FROM workout_sessions WHERE id = session_exercises.session_id AND status IN ('in_progress', 'completed')
         )
       `, [note.trim() || null, entryId, sessionId]);
       if (!saved.changes) {
