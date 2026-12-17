@@ -7,7 +7,8 @@ export function createHabitRepository(database: ReturnType<typeof createDatabase
   return {
     list: () => database.read(async (db) => {
       const rows = await db.getAllAsync<{ id: string; label: string; isActive: 0 | 1 }>(`
-        SELECT id, label, is_active AS isActive FROM habits ORDER BY id DESC
+        SELECT id, label, is_active AS isActive FROM habits
+        ORDER BY CASE id WHEN 'protein' THEN 0 WHEN 'creatine' THEN 1 WHEN 'vitamin-d' THEN 2 ELSE 3 END, id
       `);
       return rows.map(({ isActive, ...habit }): Habit => ({ ...habit, isActive: isActive === 1 }));
     }),

@@ -109,8 +109,8 @@ Po podłączeniu i autoryzacji telefonu uruchom `npx.cmd expo run:android --devi
 
 | Test | Oczekiwany wynik | Status |
 | --- | --- | --- |
-| Pierwszy start na świeżej instalacji debug | Otwiera się „Dzisiaj”. W „Ustawieniach” są dokładnie dwa nawyki, „Białko” i „Kreatyna”. Polecenie `adb shell run-as pl.wojtek.formarpg.dev ls files/SQLite` pokazuje plik `forma-rpg.db`. | Do potwierdzenia |
-| Wymuszone zamknięcie i ponowny start | Po `adb shell am force-stop pl.wojtek.formarpg.dev` otwórz aplikację z ekranu głównego. W „Ustawieniach” nadal są te same dwa nawyki, po jednym wpisie każdego. | Do potwierdzenia |
+| Pierwszy start na świeżej instalacji debug | Otwiera się „Dzisiaj”. W „Ustawieniach” każdy domyślny nawyk pojawia się raz. Polecenie `adb shell run-as pl.wojtek.formarpg.dev ls files/SQLite` pokazuje plik `forma-rpg.db`. | Do potwierdzenia |
+| Wymuszone zamknięcie i ponowny start | Po `adb shell am force-stop pl.wojtek.formarpg.dev` otwórz aplikację z ekranu głównego. W „Ustawieniach” nadal są te same nawyki, po jednym wpisie każdego. | Do potwierdzenia |
 | Nawigacja i orientacja | Sprawdź cztery polskie zakładki. Po obróceniu telefonu aplikacja pozostaje w pionie. | Do potwierdzenia |
 | Błąd otwarcia bazy | W instalacji debug z osobną bazą testową ustaw `PRAGMA user_version = 999` i uruchom aplikację. Pojawia się ekran błędu z przyciskiem „Spróbuj ponownie”, a aplikacja zachowuje plik bazy. | Do potwierdzenia |
 
@@ -166,7 +166,7 @@ Po ponownym uruchomieniu **Wznów trening** otwiera pierwszą niewykonaną seri�
 
 ## Etap 4. Nawyki i ekran Dzisiaj
 
-W **Dzisiaj** można niezależnie odhaczyć Białko i Kreatynę. Aby poprawić wcześniejszy wpis, rozwiń odpowiednią datę w sekcji **Poprzednie 6 dni**. W **Ustawieniach** można zmienić nazwę nawyku i przełączyć jego widoczność. Po ponownym włączeniu historia jest nadal dostępna.
+Na ekranie **Dzisiaj** można niezależnie odhaczyć „Białko”, „Kreatynę” i „Witaminę D”. Aby poprawić wcześniejszy wpis, rozwiń odpowiednią datę w sekcji **Poprzednie 6 dni**. W **Ustawieniach** można zmienić nazwę nawyku i przełączyć jego widoczność. Po ponownym włączeniu historia jest nadal dostępna. Migracja 4 dodaje aktywną „Witaminę D” (`vitamin-d`) i zachowuje dotychczasowe wpisy oraz ustawienia nawyków.
 
 Licznik na ekranie **Dzisiaj** obejmuje ukończone sesje z bieżącego tygodnia, od poniedziałku do niedzieli według daty lokalnej. Druga sesja oznacza osiągnięcie celu tygodnia. Przycisk otwiera edytor planu, rozpoczyna trening, prowadzi do wyboru planu albo wznawia sesję, zależnie od bieżącego stanu.
 
@@ -178,8 +178,8 @@ Przed poleceniami Expo w środowisku testowym ustawiono `$env:EXPO_NO_TELEMETRY 
 | --- | --- |
 | `npm.cmd run typecheck` | OK |
 | `npm.cmd run lint` | OK |
-| `npm.cmd test` | 17/17. Testy obejmują równoległy zapis nawyków, cofnięcie wpisu dla konkretnej daty, zachowanie historii po restarcie i ponownym włączeniu nawyku, granicę tygodnia i zmianę czasu. |
-| `npx.cmd expo export --platform android --output-dir .cache/etap-4-export` | Pakiet Hermes dla Androida i komplet 13 zdjęć. |
+| `npm.cmd test` | 18/18. Testy obejmują aktualizację bazy z wersji 3, niezależny zapis trzech nawyków, cofnięcie odhaczenia, zachowanie historii po restarcie, granicę tygodnia i zmianę czasu. |
+| `npx.cmd expo export --platform android --output-dir .cache/witamina-d-export` | Pakiet Hermes dla Androida i komplet 13 zdjęć. |
 | `.\android\gradlew.bat -p android :app:assembleDebug --offline --console=plain` | `BUILD SUCCESSFUL`. |
 | `adb devices -l` | Lista urządzeń była pusta. |
 
@@ -187,7 +187,8 @@ Przed poleceniami Expo w środowisku testowym ustawiono `$env:EXPO_NO_TELEMETRY 
 
 | Test | Oczekiwany wynik |
 | --- | --- |
-| Zapis, restart i korekta | Odhacz oba nawyki, zamknij i ponownie uruchom aplikację. Oba są odhaczone. Cofnij jeden z nich i popraw wpis z wcześniejszego dnia. Pozostałe wartości się nie zmieniają. |
+| Zapis, restart i korekta | Odhacz wszystkie trzy nawyki, zamknij i ponownie uruchom aplikację. Wszystkie są odhaczone. Cofnij jeden z nich i popraw wpis z wcześniejszego dnia. Pozostałe wartości się nie zmieniają. |
+| Aktualizacja aplikacji | Przed aktualizacją zapisz odhaczenie, zmień nazwę jednego nawyku lub go ukryj. Po aktualizacji sprawdź, czy zachowały się dane i czy pojawiła się „Witamina D”. |
 | Ustawienia nawyku | Zmień nazwę odhaczonego nawyku, ukryj go i ponownie włącz. Po powrocie do „Dzisiaj” widnieje nowa nazwa i dotychczasowe wpisy. |
 | Północ i granica tygodnia | Na urządzeniu testowym ustaw niedzielę tuż przed północą i pozostaw otwarte „Dzisiaj”. Po północy ekran pokazuje poniedziałek, nowy licznik tygodnia i poniedziałkowe odhaczenia. Niedzielny wpis nadal można poprawić. |
 | Akcja i licznik treningu | Sprawdź akcję bez aktywnych planów, z jednym planem, z kilkoma planami oraz z sesją w toku. Ukończ lub usuń sesję i wróć do „Dzisiaj”. Licznik uwzględnia zmianę. |

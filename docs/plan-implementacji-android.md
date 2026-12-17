@@ -1,6 +1,6 @@
 # Forma RPG — plan implementacji aplikacji na Androida
 
-Osobista aplikacja do regularnego wykonywania domowych treningów z hantlami i odhaczania dwóch nawyków. Wykorzystuje istniejący plan treningowy użytkownika. Postać zdobywa XP za zapisane działania. Aplikacja działa offline na jednym telefonie, a aktualizacje są instalowane przez USB jako podpisany APK.
+Osobista aplikacja do regularnego wykonywania domowych treningów z hantlami i odhaczania trzech nawyków. Wykorzystuje istniejący plan treningowy użytkownika. Postać zdobywa XP za zapisane działania. Aplikacja działa offline na jednym telefonie, a aktualizacje są instalowane przez USB jako podpisany APK.
 
 ## Jak rozpocząć pracę z Codexem
 
@@ -18,12 +18,12 @@ W kolejnych sesjach podaj numer etapu w poleceniu. „Zrealizuj etap N z planu. 
 | --- | --- |
 | Tydzień | Od poniedziałku do niedzieli według daty lokalnej telefonu. Dwa zapisane ukończenia zaliczają tydzień. Trzeci trening jest opcjonalny. |
 | Trening | Ukończona sesja daje 40 XP. Druga w tym samym tygodniu daje dodatkowe 20 XP. Premia tygodniowa przysługuje raz. Ukończenie rozlicz według lokalnej daty końca sesji. |
-| Nawyki | „Białko” i „Kreatyna” mają osobne przełączniki. Każde odhaczenie to 2 XP, maksymalnie raz na dany nawyk i datę. Cofnięcie odhaczenia odejmuje jego 2 XP. |
+| Nawyki | „Białko”, „Kreatyna” i „Witamina D” mają osobne przełączniki. Każde odhaczenie to 2 XP, maksymalnie raz na dany nawyk i datę. Cofnięcie odhaczenia odejmuje jego 2 XP. |
 | Poziomy | Poziom 1 od 0 XP, następny co 100 XP. Odblokuj warianty awatara na poziomach 2, 4 i 7. Historia wyznacza stan postaci, więc korekta wpisu przelicza także poziom i wariant. |
 | Krótka sesja | Można ukończyć sesję z co najmniej jedną zapisaną serią. Jeżeli brakuje zaplanowanych serii, użytkownik wybiera jawnie „Zakończ jako trening skrócony”. Taka sesja daje zwykłe 40 XP i wchodzi do celu tygodnia. |
 | Masa ciała | Dobrowolny pomiar bez XP. Jeden wpis na datę z możliwością poprawy i usunięcia. Brak pomiaru to luka w danych. |
 
-Dwa treningi i oba nawyki odhaczone przez siedem dni dają **128 XP** oraz etykietę tygodnia „Cel osiągnięty”. Trzeci trening podnosi wynik do **168 XP**. Przejście na kolejny tydzień zeruje licznik bieżącego tygodnia, a łączny XP wynika dalej z całej historii. Obliczaj liczbę sesji z unikalnych rekordów ukończeń. Powtórzenie przycisku „Zakończ” dla tej samej sesji nie tworzy drugiego rekordu.
+Dwa treningi i wszystkie trzy nawyki odhaczone przez siedem dni dają **142 XP** oraz etykietę tygodnia „Cel osiągnięty”. Trzeci trening podnosi wynik do **182 XP**. Przejście na kolejny tydzień zeruje licznik bieżącego tygodnia, a łączny XP wynika dalej z całej historii. Obliczaj liczbę sesji z unikalnych rekordów ukończeń. Powtórzenie przycisku „Zakończ” dla tej samej sesji nie tworzy drugiego rekordu.
 
 Zakres wersji 1 obejmuje nawigację, edytor planu, zapis i historię treningów, odhaczanie nawyków, XP i awatar, pomiary, przypomnienia, kopię danych i aktualizacje przez USB. Integracje z Health Connect, liczenie kalorii, synchronizacja, animacje postaci i timer odpoczynku mogą poczekać na używanie wersji 1.
 
@@ -52,7 +52,7 @@ W tabeli pominięto standardowe klucze główne `id`. Użyj trwałych identyfika
 | `workout_sessions` | FK do planu, `template_name_snapshot`, `started_at_utc`, opcjonalne `finished_at_utc` i `completed_local_date`, status `in_progress / completed / discarded`, znacznik skróconej sesji. Częściowy indeks unikalny dopuszcza tylko jedną sesję w toku. |
 | `session_exercises` | FK do sesji i ćwiczenia. Kopia nazwy, pozycji, liczby serii, zakresu celu i jednostki (`reps` lub `seconds`) w chwili startu. |
 | `workout_sets` | FK do ćwiczenia w sesji, `set_no`, `weight_g` i `result` w powtórzeniach lub sekundach według jednostki ćwiczenia. Unikalność `(session_exercise_id, set_no)`. Zapis serii aktualizuje jej rekord. |
-| `habits` i `habit_logs` | Dwa stałe identyfikatory nawyków, etykiety i znacznik aktywności. Log zawiera FK i datę lokalną z unikalnością `(habit_id, local_date)`. Istnienie wpisu oznacza wykonanie. |
+| `habits` i `habit_logs` | Stałe identyfikatory nawyków (`protein`, `creatine`, `vitamin-d`), etykiety i znacznik aktywności. Log zawiera FK i datę lokalną z unikalnością `(habit_id, local_date)`. Istnienie wpisu oznacza wykonanie. |
 | `body_measurements` | `local_date` z unikalnością oraz `weight_g`. |
 | `settings` | Jeden rekord z wybranymi dniami i lokalną godziną treningu, godziną nawyków oraz przełącznikami obu przypomnień. Identyfikatory systemowych powiadomień nie wchodzą do kopii. |
 
@@ -105,7 +105,7 @@ Zapisz serię, wymuś zamknięcie aplikacji, wznów i zakończ. Dwa szybkie tapn
 
 ### 4. Nawyki i ekran Dzisiaj
 
-- Dodaj dwa przełączniki z datą bieżącą. Odhaczenie używa zapisu odpornego na duplikaty, cofnięcie usuwa konkretny wpis. Odczyt po zapisie pokazuje stan zatwierdzony w bazie.
+- Pokaż przełącznik dla każdego aktywnego nawyku z datą bieżącą. Migracja 4 dodaje „Witaminę D” z trwałym identyfikatorem `vitamin-d`. Odhaczenie używa zapisu odpornego na duplikaty, cofnięcie usuwa konkretny wpis. Odczyt po zapisie pokazuje stan zatwierdzony w bazie.
 - Ustawienia pozwalają zmienić etykietę lub ukryć nawyk. Ponowne włączenie przywraca ten sam identyfikator i historię. Pokaż małą historię ostatnich siedmiu dni z możliwością poprawienia pomyłki.
 - „Dzisiaj” pokazuje liczbę ukończonych treningów w bieżącym tygodniu, nawyki i jedną główną akcję zależną od stanu planu i sesji. Pokaż „Ustaw plan”, „Rozpocznij trening” albo „Wznów trening”. Odśwież po zmianie daty i po powrocie z treningu.
 
@@ -117,7 +117,7 @@ Nawyki są niezależne, stan przeżywa restart, a po północy nowy dzień ma w�
 
 - Oblicz XP z logów nawyków i ukończonych treningów. Grupuj premię według początku tygodnia. Poziom to `1 + Math.floor(xp / 100)`. Pasek pokazuje `xp % 100` do kolejnego poziomu. Wariant awatara dobieraj z lokalnych grafik według osiągniętego progu. Na początek wystarczy prosta ilustracja z trzema zmianami wyglądu.
 - Ekran „Postać” pokazuje poziom, XP do następnego poziomu i historię tygodni. Po powrocie po przerwie zamiast zerwanej serii pokaż aktualny cel i dotychczasowe osiągnięcia.
-- Dodaj testy dla 0, 1, 2 i 3 treningów, premii z kilku tygodni, cofnięcia nawyku, usunięcia drugiej sesji oraz progów 99, 100 i 200 XP. Użyj dwóch treningów i 14 odhaczonych nawyków jako przypadku testowego dającego 128 XP.
+- Dodaj testy dla 0, 1, 2 i 3 treningów, premii z kilku tygodni, cofnięcia nawyku, usunięcia drugiej sesji oraz progów 99, 100 i 200 XP. Użyj dwóch treningów i 21 odhaczeń nawyków jako przypadku testowego dającego 142 XP.
 
 **Sprawdź po etapie**
 
@@ -167,7 +167,7 @@ Wersja release otwiera się bez Metro, aktualizacja zachowuje historię, a kopia
 ## Końcowy test odbioru wersji 1
 
 1. Na czystej instalacji wprowadź prawdziwy plan A lub A/B. Rozpocznij sesję, zapisz serię, zamknij aplikację i wznów ją z ekranu „Dzisiaj”.
-2. Ukończ sesję, odhacz oba nawyki i sprawdź przyrost o 44 XP. Cofnij jeden nawyk i sprawdź zmianę na 42 XP. Drugi trening w tym samym tygodniu dodaje 60 XP, a trzeci 40 XP.
+2. Ukończ sesję, odhacz wszystkie trzy nawyki i sprawdź przyrost o 46 XP. Cofnij jeden nawyk i sprawdź zmianę na 44 XP. Drugi trening w tym samym tygodniu dodaje 60 XP, a trzeci 40 XP.
 3. Na danych testowych sprawdź granicę niedziela–poniedziałek. Stary tydzień jest widoczny w historii, nowy licznik zaczyna od zera, a suma XP jest zachowana. Potwierdź podpowiedzi poprzednich serii i poprawność pomiarów.
 4. Sprawdź przypomnienie przy zamkniętej aplikacji, eksport i import oraz instalację aktualizacji podpisaną tym samym kluczem. W trybie samolotowym powtórz zapis i odczyt treningu.
 5. Uruchom skrypty sprawdzania typów, lint i testy funkcji domenowych. Zapisz w README wyniki oraz konkretny status każdego testu, który wymagał fizycznego telefonu.

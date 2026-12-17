@@ -146,6 +146,9 @@ const migrations: readonly Migration[] = [
         ON session_exercises (exercise_id, session_id, position);
     `);
   },
+  async (db) => {
+    await db.runAsync('INSERT INTO habits (id, label) VALUES (?, ?)', ['vitamin-d', 'Witamina D']);
+  },
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

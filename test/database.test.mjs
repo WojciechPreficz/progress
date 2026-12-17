@@ -58,7 +58,7 @@ async function habitLabels(db) {
   return rows.map(({ id, label }) => [id, label]);
 }
 
-test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki', async (context) => {
+test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i wszystkie nawyki', async (context) => {
   const file = databaseFile(context);
   const first = openTestDatabase(file);
   try {
@@ -72,6 +72,7 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki'
     assert.deepEqual(await database.read(habitLabels), [
       ['creatine', 'Kreatyna'],
       ['protein', 'Białko'],
+      ['vitamin-d', 'Witamina D'],
     ]);
 
     await database.transaction(async (db) => {
@@ -92,8 +93,9 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki'
     assert.deepEqual(await database.read(habitLabels), [
       ['creatine', 'Kreatyna'],
       ['protein', "Białko po treningu 'A'"],
+      ['vitamin-d', 'Witamina D'],
     ]);
-    assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA user_version'))).user_version, 3);
+    assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA user_version'))).user_version, 4);
     assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA journal_mode'))).journal_mode, 'wal');
     assert.equal((await database.read((db) => db.getFirstAsync('PRAGMA foreign_keys'))).foreign_keys, 1);
     assert.equal(
@@ -102,6 +104,37 @@ test('pierwszy start migruje bazę, drugi zachowuje zmienione dane i oba nawyki'
     );
   } finally {
     await second.closeAsync();
+  }
+});
+
+test('migracja z wersji 3 dodaje aktywną Witaminę D i zachowuje ustawienia oraz wpisy nawyków', async (context) => {
+  const file = databaseFile(context);
+  const base = openTestDatabase(file);
+  const date = '2026-12-15';
+  try {
+    const database = createDatabase(async () => base);
+    const habits = createHabitRepository(database);
+    await habits.setLabel('protein', 'Koktajl białkowy');
+    await habits.setActive('creatine', false);
+    await habits.setDone('protein', date, true);
+    await habits.setDone('creatine', date, true);
+    // Migration 4 only inserts one row. Remove it to recreate the persisted v3 database.
+    await base.execAsync("DELETE FROM habits WHERE id = 'vitamin-d'; PRAGMA user_version = 3;");
+  } finally {
+    await base.closeAsync();
+  }
+
+  const upgraded = openTestDatabase(file);
+  try {
+    const habits = createHabitRepository(createDatabase(async () => upgraded));
+    assert.deepEqual(await habits.list(), [
+      { id: 'protein', label: 'Koktajl białkowy', isActive: true },
+      { id: 'creatine', label: 'Kreatyna', isActive: false },
+      { id: 'vitamin-d', label: 'Witamina D', isActive: true },
+    ]);
+    assert.deepEqual((await habits.listLogs(date, date)).map(({ habitId }) => habitId).sort(), ['creatine', 'protein']);
+  } finally {
+    await upgraded.closeAsync();
   }
 });
 
@@ -115,15 +148,14 @@ test('odhaczenia nie duplikują się, a cofnięcie dotyczy tylko wybranego nawyk
       habits.setDone('protein', today, true),
       habits.setDone('protein', today, true),
       habits.setDone('creatine', today, true),
+      habits.setDone('vitamin-d', today, true),
       habits.setDone('protein', yesterday, true),
     ]);
-    assert.equal((await habits.listLogs(today, today)).length, 2);
+    assert.equal((await habits.listLogs(today, today)).length, 3);
     await habits.setDone('protein', today, false);
     await habits.setDone('protein', today, false);
     await assert.rejects(habits.setDone('protein', '2026-02-30', true), /Nieprawidłowa data/);
-    assert.deepEqual((await habits.listLogs(today, today)).map((row) => ({ ...row })), [
-      { habitId: 'creatine', localDate: today },
-    ]);
+    assert.deepEqual((await habits.listLogs(today, today)).map(({ habitId }) => habitId).sort(), ['creatine', 'vitamin-d']);
     assert.deepEqual((await habits.listLogs(yesterday, yesterday)).map((row) => ({ ...row })), [
       { habitId: 'protein', localDate: yesterday },
     ]);
@@ -152,6 +184,7 @@ test('zmiana nazwy i ukrycie zachowują identyfikator oraz wpis nawyku po restar
     assert.deepEqual(await habits.list(), [
       { id: 'protein', label: "Białko po treningu 'A'", isActive: false },
       { id: 'creatine', label: 'Kreatyna', isActive: true },
+      { id: 'vitamin-d', label: 'Witamina D', isActive: true },
     ]);
     await habits.setActive('protein', true);
     assert.equal((await habits.list()).find(({ id }) => id === 'protein').isActive, true);
@@ -238,6 +271,12 @@ test('migracje zachowują plan i zapis treningu z bazy v1 oraz dodają plany FBW
         weight_g INTEGER NOT NULL,
         reps INTEGER NOT NULL
       );
+      CREATE TABLE habits (
+        id TEXT PRIMARY KEY NOT NULL,
+        label TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+      );
+      INSERT INTO habits (id, label) VALUES ('protein', 'Białko'), ('creatine', 'Kreatyna');
       INSERT INTO workout_templates (id, name) VALUES ('legacy', 'Mój plan');
       INSERT INTO exercises (id, name) VALUES ('legacy-exercise', 'Wspięcia');
       INSERT INTO template_exercises VALUES ('legacy-entry', 'legacy', 'legacy-exercise', 0, 3, 10, 14);
@@ -535,11 +574,12 @@ test('klucz obcy wycofuje całą transakcję, a oczekujące operacje działają 
     release.resolve();
 
     await failedAssertion;
-    assert.deepEqual(await read, [['creatine', 'Kreatyna'], ['protein', 'Białko']]);
+    assert.deepEqual(await read, [['creatine', 'Kreatyna'], ['protein', 'Białko'], ['vitamin-d', 'Witamina D']]);
     await write;
     assert.deepEqual(await database.read(habitLabels), [
       ['creatine', 'Kreatyna'],
       ['protein', 'Zapisane'],
+      ['vitamin-d', 'Witamina D'],
     ]);
   } finally {
     await connection.closeAsync();
