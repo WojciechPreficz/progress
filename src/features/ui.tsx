@@ -1,5 +1,5 @@
 import type { ComponentProps, PropsWithChildren } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type SwitchProps, type TextInputProps } from 'react-native';
 
 export const colors = {
   background: '#F6F8F5',
@@ -47,6 +47,19 @@ export function NumericField({ label, inputMode, value, onChangeText, editable }
         style={ui.input}
         value={value}
       />
+    </View>
+  );
+}
+
+type SettingSwitchProps = Pick<SwitchProps, 'value' | 'disabled' | 'onValueChange' | 'accessibilityLabel'> & {
+  label: string;
+};
+
+export function SettingSwitch({ label, accessibilityLabel = label, ...props }: SettingSwitchProps) {
+  return (
+    <View style={ui.switchRow}>
+      <Text style={[ui.label, ui.switchLabel]}>{label}</Text>
+      <Switch accessibilityLabel={accessibilityLabel} trackColor={{ true: colors.accent }} {...props} />
     </View>
   );
 }
@@ -116,4 +129,6 @@ export const ui = StyleSheet.create({
   primaryLabel: { color: colors.surface },
   dangerLabel: { color: colors.danger },
   faded: { opacity: 0.55 },
+  switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  switchLabel: { flex: 1 },
 });

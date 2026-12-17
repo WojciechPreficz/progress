@@ -3,9 +3,8 @@ import { Text, TextInput, View } from 'react-native';
 
 import { habits } from '../../db/database';
 import type { Habit } from '../../db/habits';
-import { ActionButton, ActionError, ui } from '../ui';
+import { ActionButton, ActionError, SettingSwitch, ui } from '../ui';
 import { useSaveAction } from '../use-save-action';
-import { HabitSwitch } from './habit-switch';
 
 export function HabitSettings({ habit, refresh }: { habit: Habit; refresh: () => Promise<void> | undefined }) {
   const [draft, setDraft] = useState<string>();
@@ -48,7 +47,7 @@ export function HabitSettings({ habit, refresh }: { habit: Habit; refresh: () =>
         onPress={saveLabel}
         disabled={action.busy || !trimmed || trimmed === habit.label}
       />
-      <HabitSwitch
+      <SettingSwitch
         label="Pokazuj w Dzisiaj"
         accessibilityLabel={`Pokazuj nawyk ${habit.label} w Dzisiaj`}
         value={habit.isActive}

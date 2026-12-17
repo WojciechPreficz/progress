@@ -241,3 +241,29 @@ W **Trening → Progres ćwiczeń** można wybrać ćwiczenie i zobaczyć jego s
 | --- | --- |
 | Pomiary i wykres | Zapisz dwa pomiary, popraw masę i datę jednego z nich, a potem uruchom aplikację ponownie. Ostatni pomiar, lista i wykres pokazują zapisane wartości. Zajęta data prowadzi do edycji istniejącego wpisu. Po usunięciu jednego z dwóch pomiarów wykres znika. |
 | Progres ćwiczenia | Zapisz to samo ćwiczenie w dwóch planach, ukończ oba treningi i zarchiwizuj jeden z planów. Historia pokazuje obie sesje w kolejności od najnowszej wraz z ich seriami. Zapis deski pokazuje sekundy, a usunięty trening znika z historii. |
+
+## Etap 7. Lokalne przypomnienia
+
+W **Ustawienia → Przypomnienia** wybierz dni i jedną godzinę treningu lub ustaw jedną codzienną godzinę nawyków. Włącz wybrane przypomnienia i zapisz zmiany. Dotknięcie przypomnienia treningowego otwiera **Trening**, a przypomnienia o nawykach otwiera **Dzisiaj**. Przypomnienia działają offline, a godzina dostarczenia jest orientacyjna.
+
+Przy braku zgody użyj przycisku **Otwórz ustawienia Androida** i zezwól na powiadomienia dla Forma RPG. Po powrocie aplikacja zastosuje zapisane preferencje. Wyłączenie przypomnienia usuwa jego harmonogram z Androida i zachowuje wybrane dni oraz godzinę w SQLite. [Expo Notifications dla SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/)
+
+### Weryfikacja etapu 7
+
+| Polecenie | Wynik |
+| --- | --- |
+| `npm.cmd run typecheck` | OK |
+| `npm.cmd run lint` | OK |
+| `npm.cmd test` | 27/27. Nowe testy obejmują zapis, walidację i odczyt preferencji po restarcie, mapowanie dni oraz uzgodnienie harmonogramu po zmianie, wyłączeniu i częściowym błędzie. |
+| `npx.cmd expo install --check` | Z lokalną mapą Expo SDK 58 sprawdzono zgodność zależności, w tym `expo-notifications` 58.1.12. |
+| `npx.cmd expo export --platform android --output-dir .cache/etap-7-export` | Metro wygenerowało pakiet Hermes dla Androida. |
+| `.\android\gradlew.bat -p android :app:assembleDebug --console=plain` | `BUILD SUCCESSFUL`. W APK potwierdzono poprawny podpis, uprawnienie do powiadomień i odbiornik startu systemu Expo Notifications. |
+| `adb devices -l` | Lista urządzeń była pusta. |
+
+### Testy etapu 7 na telefonie do potwierdzenia
+
+| Test | Oczekiwany wynik |
+| --- | --- |
+| Zgoda na Androidzie 13 lub nowszym | Przy świeżej instalacji prośba pojawia się po włączeniu i zapisaniu pierwszego przypomnienia. Po odmowie ustawienia pozostają zapisane i widać przycisk do ustawień Androida. Po przyznaniu zgody i powrocie harmonogram działa. |
+| Zmiana i wyłączenie harmonogramu | Zmień dzień lub godzinę treningu i zapisz te same ustawienia ponownie. Pozostają pojedyncze wpisy dla aktualnych dni oraz godzin. Po wyłączeniu treningu codzienny harmonogram nawyków nadal działa. Po wyłączeniu nawyków ich harmonogram również znika. |
+| Dostarczenie i nawigacja | Sprawdź dostarczenie przy zablokowanym ekranie, w trybie samolotowym i po ponownym uruchomieniu telefonu. Dotknij obu rodzajów przypomnień przy uruchomionej aplikacji i po jej zamknięciu z listy ostatnich aplikacji. Każde otwiera właściwy ekran. |

@@ -11,7 +11,8 @@
     ],
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-notifications"
     ],
     "android": {
       "package": "pl.wojtek.formarpg",

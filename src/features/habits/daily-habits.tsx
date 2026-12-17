@@ -3,9 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Habit, HabitLog } from '../../db/habits';
 import { formatLocalDate } from '../../domain/dates';
-import { ActionError, colors, ui } from '../ui';
+import { ActionError, colors, SettingSwitch, ui } from '../ui';
 import { useSaveAction } from '../use-save-action';
-import { HabitSwitch } from './habit-switch';
 
 type DailyHabitsProps = {
   today: string;
@@ -78,7 +77,7 @@ function HabitLogSwitch({ label, date, done, onChange }: {
   const action = useSaveAction();
   return (
     <View>
-      <HabitSwitch
+      <SettingSwitch
         label={label}
         accessibilityLabel={`${label}, ${formatLocalDate(date)}`}
         value={done}

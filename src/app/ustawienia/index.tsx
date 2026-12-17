@@ -48,6 +48,7 @@ export default function SettingsScreen() {
       )}
       <Text accessibilityRole="header" style={ui.heading}>Nawyki</Text>
       {habitList.map((habit) => <HabitSettings key={habit.id} habit={habit} refresh={refresh} />)}
+      <ActionButton label="Przypomnienia" onPress={() => router.push('/ustawienia/przypomnienia')} />
     </Screen>
   );
 }

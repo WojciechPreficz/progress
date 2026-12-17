@@ -9,6 +9,7 @@ import { createDatabase } from '../src/db/connection.ts';
 import { createHabitRepository } from '../src/db/habits.ts';
 import { createMeasurementRepository } from '../src/db/measurements.ts';
 import { createProgressRepository } from '../src/db/progress.ts';
+import { createReminderRepository } from '../src/db/reminders.ts';
 import { createSessionRepository } from '../src/db/sessions.ts';
 import { createWorkoutRepository } from '../src/db/workouts.ts';
 import { getLocalDate, getRecentLocalDates } from '../src/domain/dates.ts';
@@ -60,6 +61,40 @@ async function habitLabels(db) {
   const rows = await db.getAllAsync('SELECT id, label FROM habits ORDER BY id');
   return rows.map(({ id, label }) => [id, label]);
 }
+
+test('przypomnienia zapisują preferencje w istniejącej bazie i zachowują je po wyłączeniu', async (context) => {
+  const file = databaseFile(context);
+  const first = openTestDatabase(file);
+  const configured = {
+    workoutDaysMask: 65, workoutTime: '18:30', habitTime: '07:15',
+    workoutEnabled: true, habitsEnabled: true,
+  };
+  try {
+    const reminders = createReminderRepository(createDatabase(async () => first));
+    assert.deepEqual(await reminders.get(), {
+      workoutDaysMask: 0, workoutTime: null, habitTime: null, workoutEnabled: false, habitsEnabled: false,
+    });
+    await reminders.save(configured);
+    await assert.rejects(reminders.save({ ...configured, workoutDaysMask: 0 }), /co najmniej jeden dzień/);
+    await assert.rejects(reminders.save({ ...configured, habitTime: '24:00' }), /godzinę nawyków/);
+    assert.deepEqual(await reminders.get(), configured);
+  } finally {
+    await first.closeAsync();
+  }
+
+  const reopened = openTestDatabase(file);
+  try {
+    const reminders = createReminderRepository(createDatabase(async () => reopened));
+    assert.deepEqual(await reminders.get(), configured);
+    const disabled = { ...configured, workoutEnabled: false };
+    await reminders.save(disabled);
+    assert.deepEqual(await reminders.get(), disabled);
+    await reminders.save(configured);
+    assert.deepEqual(await reminders.get(), configured);
+  } finally {
+    await reopened.closeAsync();
+  }
+});
 
 test('pomiary walidują datę lokalną, rok przestępny i dokładność masy do grama', () => {
   const now = new Date(2024, 1, 29, 23, 45);

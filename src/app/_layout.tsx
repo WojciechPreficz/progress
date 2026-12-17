@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { database } from '../db/database';
 import { AppStatus } from '../features/app-status';
+import { ReminderLifecycle } from '../features/reminders/reminder-lifecycle';
 import { colors } from '../features/ui';
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
@@ -78,6 +79,7 @@ export default function RootLayout() {
         <Tabs.Screen name="postac" options={{ title: 'Postać', headerShown: false }} />
         <Tabs.Screen name="ustawienia" options={{ title: 'Ustawienia', headerShown: false }} />
       </Tabs>
+      <ReminderLifecycle />
     </>
   );
 }

@@ -144,13 +144,18 @@ Odhaczenie albo zakończenie sesji od razu aktualizuje pasek i licznik. Na tym e
 
 ### 7. Lokalne przypomnienia
 
-- Dodaj `expo-notifications`. Utwórz kanały Androida i poproś o zgodę dopiero po włączeniu przypomnień. W razie odmowy pokaż stan oraz wejście do ustawień systemowych.
-- Umożliw wybór dni i jednej godziny treningu oraz jednej wspólnej godziny nawyków. Użyj cyklicznych lokalnych powiadomień. Tapnięcie powiadomienia otwiera odpowiedni ekran po starcie i przy już otwartej aplikacji. Godzina jest orientacyjna, z domyślnym sposobem dostarczania Androida. Dla tygodniowego API Expo zmapuj dni jawnie, bo niedziela ma wartość 1.
-- Zapisz preferencje w SQLite, a po zapisie uzgodnij je z aktualnym harmonogramem systemowym. Oznacz własne powiadomienia kluczem w danych i usuwaj zbędne przy edycji lub wyłączeniu. Ponów uzgodnienie przy kolejnym wejściu po błędzie lub po imporcie. Przypomnienia są kalendarzowe i mogą się pojawić również po wcześniejszym wykonaniu czynności.
+- W **Ustawienia → Przypomnienia** dodaj dwa niezależne przełączniki, domyślnie wyłączone. Dla treningu użytkownik wybiera co najmniej jeden dzień tygodnia i jedną wspólną godzinę. Dla nawyków wybiera godzinę jednego codziennego przypomnienia obejmującego wszystkie nawyki. Włączenie danego rodzaju wymaga uzupełnienia jego harmonogramu.
+- Zapisz preferencje w istniejącym rekordzie `settings` w SQLite. Dni treningu zapisuj w istniejącej masce od poniedziałku do niedzieli, a godziny jako lokalne `HH:mm`. Wyłączenie przypomnienia zachowuje wybrane dni i godzinę.
+- Dodaj zgodny z SDK 58 moduł `expo-notifications` i dwa kanały Androida, **Trening** i **Nawyki**. Na Androidzie 13 i nowszym poproś o zgodę po włączeniu pierwszego przypomnienia. Przy braku zgody zachowaj preferencje, pokaż stan blokady i przycisk otwierający ustawienia systemowe aplikacji. Po powrocie sprawdź stan zgody i uzgodnij harmonogram. [Expo Notifications dla SDK 58](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/) · [Zgoda na powiadomienia w Androidzie](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+- Ustaw jedno cykliczne powiadomienie tygodniowe na każdy wybrany dzień treningu i jedno cykliczne powiadomienie dzienne dla nawyków. Zmapuj dni jawnie, bo w Expo niedziela ma wartość 1, a poniedziałek 2. Użyj domyślnego trybu dostarczania Androida, w którym godzina jest orientacyjna. Przypomnienia działają offline i mogą się pojawić także po wcześniejszym wykonaniu czynności. [Cykliczne powiadomienia w Expo](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/#weeklytriggerinput)
+- Po dotknięciu przypomnienia treningowego otwórz **Trening**, a po dotknięciu przypomnienia o nawykach otwórz **Dzisiaj**. Obsłuż uruchomienie aplikacji z powiadomienia i dotknięcie go, gdy aplikacja już działa.
+- Po zapisie ustawień uzgodnij harmonogram Androida z SQLite. Rozpoznawaj własne przypomnienia po kluczu w danych powiadomienia. Zostaw aktualne wpisy, dodaj brakujące i usuń stare lub podwójne. Po błędzie pokaż możliwość ponowienia i ponów uzgodnienie przy następnym uruchomieniu lub powrocie do aplikacji. Tej samej operacji użyje etap 8 po udanym imporcie preferencji.
 
 **Sprawdź po etapie**
 
-Zmiana godziny pozostawia tylko aktualny harmonogram. Test na telefonie obejmuje odmowę zgody, dostarczenie przy zablokowanym ekranie, kliknięcie z zamkniętej aplikacji i restart urządzenia. [Expo Notifications](https://docs.expo.dev/versions/latest/sdk/notifications/)
+- W testach automatycznych sprawdź zapis ustawień i ponowny odczyt, mapowanie niedzieli i poniedziałku oraz uzgodnienie harmonogramu po zmianie dni lub godziny, wyłączeniu i ponowieniu po błędzie. Ponowne uzgodnienie tych samych ustawień daje ten sam zestaw przypomnień. Uruchom `typecheck`, `lint`, testy i kompilację debug Androida.
+- Na telefonie sprawdź brak prośby o zgodę przed włączeniem przypomnień, odmowę zgody i późniejsze odblokowanie jej w ustawieniach systemowych. Zmień harmonogram i wyłącz kolejno oba rodzaje. Android ma aktualny harmonogram, a wyłączenie jednego rodzaju usuwa tylko jego wpisy.
+- Sprawdź dostarczenie przy zablokowanym ekranie i po restarcie telefonu. Dotknij każdego rodzaju powiadomienia przy zamkniętej i przy działającej aplikacji. Za każdym razem ma otworzyć się właściwy ekran.
 
 ### 8. Eksport i przywracanie danych
 
