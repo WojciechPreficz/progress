@@ -85,6 +85,7 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
             {editingSet ? (
               <Text accessibilityRole="header" style={ui.label}>{exercise.exercise.name}</Text>
             ) : <ExerciseNoteHeader entry={exercise} editor={noteEditor} busy={busy} />}
+            <PreviousWeights entry={exercise} />
             <Text style={ui.muted}>Zapisane serie {exercise.recordedSets.length} / {exercise.sets}</Text>
             {exercise.recordedSets.map((set) => {
               const description = describeSet(set, exercise.exercise);
@@ -123,6 +124,24 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
   );
 }
 
+function PreviousWeights({ entry, activeSet }: { entry: SessionExercise; activeSet?: number }) {
+  if (entry.previousSets.length === 0) {
+    return null;
+  }
+
+  const weights = entry.previousSets.map((set) => {
+    const weight = `${formatKilograms(set.weightG)} kg`;
+    const result = set.number === activeSet ? ` (${set.result} ${resultUnit(entry.exercise)})` : '';
+    return `seria ${set.number} – ${weight}${result}`;
+  });
+
+  return (
+    <Text style={ui.muted}>
+      <Text style={ui.label}>Ostatni trening</Text>{` · ${weights.join(' · ')}`}
+    </Text>
+  );
+}
+
 type SetEditorProps = {
   entry: SessionExercise;
   number: number;
@@ -157,21 +176,19 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
   return (
     <>
       <Text style={ui.body}>{`${saved ? 'Edycja serii' : 'Seria'} ${number} z ${entry.sets} · cel ${target} ${resultUnit(exercise)}`}</Text>
+      <PreviousWeights entry={entry} activeSet={number} />
       <ExercisePhoto exercise={exercise} thumbnail />
       {previous && (
-        <>
-          <Text style={ui.muted}>Ostatni trening · {describeSet(previous, exercise)}</Text>
-          <ActionButton
-            label="Użyj poprzedniego wyniku"
-            variant="secondary"
-            disabled={busy}
-            onPress={() => {
-              setWeight(formatKilograms(previous.weightG));
-              setResult(String(previous.result));
-              setInputError('');
-            }}
-          />
-        </>
+        <ActionButton
+          label="Użyj poprzedniego wyniku"
+          variant="secondary"
+          disabled={busy}
+          onPress={() => {
+            setWeight(formatKilograms(previous.weightG));
+            setResult(String(previous.result));
+            setInputError('');
+          }}
+        />
       )}
       <NumericField label={weightLabel} value={weight} onChangeText={setWeight} inputMode="decimal" editable={!busy} />
       <NumericField

@@ -640,18 +640,16 @@ test('sesja zachowuje serie i notatki po ponownym otwarciu, a wielokrotny zapis 
   }
 });
 
-test('podpowiedzi pochodzą z danego numeru serii z ostatniego ukończonego treningu z tym ćwiczeniem', async (context) => {
+test('podpowiedzi zawierają wszystkie zapisane serie z ostatniego ukończonego treningu z tym ćwiczeniem', async (context) => {
   const connection = openTestDatabase(databaseFile(context));
   try {
     const database = createDatabase(async () => connection);
     const sessions = createSessionRepository(database);
     const templates = createWorkoutRepository(database);
     const original = await templates.getTemplate('fbw-a');
-    const template = await templates.saveTemplate({
-      name: 'Wspólne ćwiczenie', exercises: [
-        { exercise: original.exercises[0].exercise, sets: '2', min: '8', max: '12' },
-      ],
-    });
+    const name = 'Wspólne ćwiczenie';
+    const exercise = { exercise: original.exercises[0].exercise, sets: '2', min: '8', max: '12' };
+    const template = await templates.saveTemplate({ name, exercises: [exercise] });
 
     const old = await sessions.start('fbw-a');
     const [oldEntry] = (await sessions.getInProgress(old)).exercises;
@@ -681,7 +679,8 @@ test('podpowiedzi pochodzą z danego numeru serii z ostatniego ukończonego tren
     await assert.rejects(sessions.finish(discarded, true), /nie jest już w toku/);
     assert.equal(await sessions.getCompleted(discarded), null);
 
-    const next = await sessions.start('fbw-a');
+    await templates.saveTemplate({ id: template, name, exercises: [{ ...exercise, sets: '1' }] });
+    const next = await sessions.start(template);
     const [nextEntry] = (await sessions.getInProgress(next)).exercises;
     assert.deepEqual(nextEntry.previousSets, [{ number: 2, weightG: 10500, result: 9 }]);
     await sessions.deleteCompleted(latest);

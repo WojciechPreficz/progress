@@ -67,7 +67,7 @@ async function loadExercises(db: ReadConnection, sessionId: string, includePrevi
       ORDER BY s.finished_at_utc DESC, s.id DESC, p.position
       LIMIT 1
     ) AND earlier.target_unit = e.target_unit
-    JOIN workout_sets w ON w.session_exercise_id = earlier.id AND w.set_no <= e.target_sets
+    JOIN workout_sets w ON w.session_exercise_id = earlier.id
     WHERE e.session_id = ? ORDER BY w.set_no
   `, [sessionId])) : undefined;
 
