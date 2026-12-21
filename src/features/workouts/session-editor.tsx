@@ -85,7 +85,7 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
             {editingSet ? (
               <Text accessibilityRole="header" style={ui.label}>{exercise.exercise.name}</Text>
             ) : <ExerciseNoteHeader entry={exercise} editor={noteEditor} busy={busy} />}
-            <PreviousWeights entry={exercise} />
+            <PreviousWorkout entry={exercise} />
             <Text style={ui.muted}>Zapisane serie {exercise.recordedSets.length} / {exercise.sets}</Text>
             {exercise.recordedSets.map((set) => {
               const description = describeSet(set, exercise.exercise);
@@ -124,11 +124,7 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
   );
 }
 
-function PreviousWeights({ entry, activeSet }: { entry: SessionExercise; activeSet?: number }) {
-  if (entry.previousSets.length === 0) {
-    return null;
-  }
-
+function PreviousWorkout({ entry, activeSet }: { entry: SessionExercise; activeSet?: number }) {
   const weights = entry.previousSets.map((set) => {
     const weight = `${formatKilograms(set.weightG)} kg`;
     const result = set.number === activeSet ? ` (${set.result} ${resultUnit(entry.exercise)})` : '';
@@ -136,9 +132,18 @@ function PreviousWeights({ entry, activeSet }: { entry: SessionExercise; activeS
   });
 
   return (
-    <Text style={ui.muted}>
-      <Text style={ui.label}>Ostatni trening</Text>{` · ${weights.join(' · ')}`}
-    </Text>
+    <>
+      {weights.length > 0 && (
+        <Text style={ui.muted}>
+          <Text style={ui.label}>Ostatni trening</Text>{` · ${weights.join(' · ')}`}
+        </Text>
+      )}
+      {Boolean(entry.previousNote) && (
+        <Text style={ui.body}>
+          <Text style={ui.label}>Notatka z ostatniego treningu</Text>{`\n${entry.previousNote}`}
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -176,7 +181,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
   return (
     <>
       <Text style={ui.body}>{`${saved ? 'Edycja serii' : 'Seria'} ${number} z ${entry.sets} · cel ${target} ${resultUnit(exercise)}`}</Text>
-      <PreviousWeights entry={entry} activeSet={number} />
+      <PreviousWorkout entry={entry} activeSet={number} />
       <ExercisePhoto exercise={exercise} thumbnail />
       {previous && (
         <ActionButton

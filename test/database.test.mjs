@@ -508,7 +508,8 @@ test('migracje zachowują plan i zapis treningu z bazy v1 oraz dodają plany FBW
       id: 'legacy-session', name: 'Dawny plan', completedDate: '2026-12-15', isShort: 1,
       exercises: [{
         id: 'legacy-session-entry', exercise: { id: 'legacy-exercise', name: 'Dawne wspięcia', unit: 'reps' },
-        sets: 3, min: 10, max: 12, note: null, recordedSets: [{ number: 1, weightG: 1500, result: 11 }], previousSets: [],
+        sets: 3, min: 10, max: 12, note: null, recordedSets: [{ number: 1, weightG: 1500, result: 11 }],
+        previousSets: [], previousNote: null,
       }],
     });
     await sessions.saveExerciseNote('legacy-session', 'legacy-session-entry', 'Za łatwo');
@@ -640,7 +641,7 @@ test('sesja zachowuje serie i notatki po ponownym otwarciu, a wielokrotny zapis 
   }
 });
 
-test('podpowiedzi zawierają wszystkie zapisane serie z ostatniego ukończonego treningu z tym ćwiczeniem', async (context) => {
+test('podpowiedzi zawierają zapisane serie i notatkę z ostatniego ukończonego treningu dla ćwiczenia', async (context) => {
   const connection = openTestDatabase(databaseFile(context));
   try {
     const database = createDatabase(async () => connection);
@@ -649,12 +650,14 @@ test('podpowiedzi zawierają wszystkie zapisane serie z ostatniego ukończonego 
     const original = await templates.getTemplate('fbw-a');
     const name = 'Wspólne ćwiczenie';
     const exercise = { exercise: original.exercises[0].exercise, sets: '2', min: '8', max: '12' };
-    const template = await templates.saveTemplate({ name, exercises: [exercise] });
+    const otherExercise = { ...exercise, exercise: original.exercises[1].exercise };
+    const template = await templates.saveTemplate({ name, exercises: [exercise, otherExercise] });
 
     const old = await sessions.start('fbw-a');
     const [oldEntry] = (await sessions.getInProgress(old)).exercises;
     await sessions.saveSet(old, oldEntry.id, 1, { weightG: 10000, result: 10 });
     await sessions.saveSet(old, oldEntry.id, 2, { weightG: 12000, result: 8 });
+    await sessions.saveExerciseNote(old, oldEntry.id, 'Rozgrzewka z mniejszym ciężarem');
     await sessions.finish(old, true);
     assert.equal((await sessions.getCompleted(old)).isShort, 1);
     await database.transaction((db) => db.runAsync(`
@@ -662,29 +665,42 @@ test('podpowiedzi zawierają wszystkie zapisane serie z ostatniego ukończonego 
     `, [new Date(0).toISOString(), old]));
 
     const latest = await sessions.start(template);
-    const [latestEntry] = (await sessions.getInProgress(latest)).exercises;
+    const [latestEntry, latestOtherEntry] = (await sessions.getInProgress(latest)).exercises;
     assert.deepEqual(latestEntry.previousSets, [
       { number: 1, weightG: 10000, result: 10 }, { number: 2, weightG: 12000, result: 8 },
     ]);
+    assert.equal(latestEntry.previousNote, 'Rozgrzewka z mniejszym ciężarem');
+    assert.equal(latestEntry.note, null);
     await sessions.saveSet(latest, latestEntry.id, 2, { weightG: 10500, result: 9 });
+    await sessions.saveExerciseNote(latest, latestEntry.id, 'Zwolnij opuszczanie\nZachowaj ciężar');
+    await sessions.saveExerciseNote(latest, latestOtherEntry.id, 'Sprawdź zakres ruchu');
     assert.equal(nextSetNumber((await sessions.getInProgress(latest)).exercises[0]), 1);
     await sessions.finish(latest, true);
 
     const discarded = await sessions.start('fbw-a');
     const [discardedEntry] = (await sessions.getInProgress(discarded)).exercises;
     await sessions.saveSet(discarded, discardedEntry.id, 1, { weightG: 1000, result: 3 });
+    await sessions.saveExerciseNote(discarded, discardedEntry.id, 'Notatka z odrzuconego treningu');
     await sessions.deleteCompleted(discarded);
     assert.equal((await sessions.getActive()).id, discarded);
     await sessions.discard(discarded);
     await assert.rejects(sessions.finish(discarded, true), /nie jest już w toku/);
     assert.equal(await sessions.getCompleted(discarded), null);
 
-    await templates.saveTemplate({ id: template, name, exercises: [{ ...exercise, sets: '1' }] });
+    await templates.saveTemplate({ id: template, name, exercises: [{ ...exercise, sets: '1' }, otherExercise] });
     const next = await sessions.start(template);
-    const [nextEntry] = (await sessions.getInProgress(next)).exercises;
+    const [nextEntry, nextOtherEntry] = (await sessions.getInProgress(next)).exercises;
     assert.deepEqual(nextEntry.previousSets, [{ number: 2, weightG: 10500, result: 9 }]);
+    assert.equal(nextEntry.previousNote, 'Zwolnij opuszczanie\nZachowaj ciężar');
+    assert.equal(nextEntry.note, null);
+    assert.deepEqual(nextOtherEntry.previousSets, []);
+    assert.equal(nextOtherEntry.previousNote, 'Sprawdź zakres ruchu');
+    await sessions.saveExerciseNote(latest, latestEntry.id, '');
+    assert.equal((await sessions.getInProgress(next)).exercises[0].previousNote, null);
     await sessions.deleteCompleted(latest);
-    assert.deepEqual((await sessions.getInProgress(next)).exercises[0].previousSets, latestEntry.previousSets);
+    const [updatedEntry] = (await sessions.getInProgress(next)).exercises;
+    assert.deepEqual(updatedEntry.previousSets, latestEntry.previousSets);
+    assert.equal(updatedEntry.previousNote, latestEntry.previousNote);
   } finally {
     await connection.closeAsync();
   }

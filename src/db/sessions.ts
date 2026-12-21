@@ -44,12 +44,19 @@ function groupSets(rows: SetRow[]) {
 async function loadExercises(db: ReadConnection, sessionId: string, includePrevious: boolean): Promise<SessionExercise[]> {
   const rows = await db.getAllAsync<{
     id: string; exerciseId: string; name: string; unit: TargetUnit; sets: number; min: number; max: number;
-    note: string | null;
+    note: string | null; previousNote: string | null;
   }>(`
-    SELECT id, exercise_id AS exerciseId, exercise_name_snapshot AS name, target_unit AS unit,
-      target_sets AS sets, target_min AS min, target_max AS max, note
-    FROM session_exercises WHERE session_id = ? ORDER BY position
-  `, [sessionId]);
+    SELECT e.id, e.exercise_id AS exerciseId, e.exercise_name_snapshot AS name, e.target_unit AS unit,
+      e.target_sets AS sets, e.target_min AS min, e.target_max AS max, e.note,
+      CASE WHEN ? THEN (
+        SELECT p.note FROM session_exercises p JOIN workout_sessions s ON s.id = p.session_id
+        WHERE p.exercise_id = e.exercise_id AND s.status = 'completed'
+          AND (p.note IS NOT NULL OR EXISTS (SELECT 1 FROM workout_sets WHERE session_exercise_id = p.id))
+        ORDER BY s.finished_at_utc DESC, s.id DESC, p.position
+        LIMIT 1
+      ) END AS previousNote
+    FROM session_exercises e WHERE e.session_id = ? ORDER BY e.position
+  `, [Number(includePrevious), sessionId]);
 
   const recorded = groupSets(await db.getAllAsync<SetRow>(`
     SELECT e.id AS entryId, w.set_no AS number, w.weight_g AS weightG, w.result

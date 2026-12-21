@@ -11,6 +11,7 @@ export type SessionExercise = TemplateExercise & {
   note: string | null;
   recordedSets: WorkoutSet[];
   previousSets: WorkoutSet[];
+  previousNote: string | null;
 };
 
 export type SessionSummary = {
