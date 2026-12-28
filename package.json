@@ -1,6 +1,6 @@
 {
   "name": "forma-rpg",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.3",

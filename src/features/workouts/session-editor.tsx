@@ -182,7 +182,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
     <>
       <Text style={ui.body}>{`${saved ? 'Edycja serii' : 'Seria'} ${number} z ${entry.sets} · cel ${target} ${resultUnit(exercise)}`}</Text>
       <PreviousWorkout entry={entry} activeSet={number} />
-      <ExercisePhoto exercise={exercise} thumbnail />
+      <ExercisePhoto exercise={exercise} />
       {previous && (
         <ActionButton
           label="Użyj poprzedniego wyniku"
