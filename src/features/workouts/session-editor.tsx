@@ -124,18 +124,18 @@ export function SessionEditor({ session, refresh, onComplete, onDiscard }: Edito
   );
 }
 
-function PreviousWorkout({ entry, activeSet }: { entry: SessionExercise; activeSet?: number }) {
-  const weights = entry.previousSets.map((set) => {
+function PreviousWorkout({ entry }: { entry: SessionExercise }) {
+  const unit = resultUnit(entry.exercise);
+  const summaries = entry.previousSets.map((set) => {
     const weight = `${formatKilograms(set.weightG)} kg`;
-    const result = set.number === activeSet ? ` (${set.result} ${resultUnit(entry.exercise)})` : '';
-    return `seria ${set.number} – ${weight}${result}`;
+    return `seria ${set.number} – ${weight} (${set.result} ${unit})`;
   });
 
   return (
     <>
-      {weights.length > 0 && (
+      {summaries.length > 0 && (
         <Text style={ui.muted}>
-          <Text style={ui.label}>Ostatni trening</Text>{` · ${weights.join(' · ')}`}
+          <Text style={ui.label}>Ostatni trening</Text>{` · ${summaries.join(' · ')}`}
         </Text>
       )}
       {Boolean(entry.previousNote) && (
@@ -181,7 +181,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
   return (
     <>
       <Text style={ui.body}>{`${saved ? 'Edycja serii' : 'Seria'} ${number} z ${entry.sets} · cel ${target} ${resultUnit(exercise)}`}</Text>
-      <PreviousWorkout entry={entry} activeSet={number} />
+      <PreviousWorkout entry={entry} />
       <ExercisePhoto exercise={exercise} />
       {previous && (
         <ActionButton
