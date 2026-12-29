@@ -1,11 +1,12 @@
 import { type ComponentRef, useRef, useState } from 'react';
-import { Alert, type ScrollView, Text, View } from 'react-native';
+import { Alert, Keyboard, type ScrollView, Text, View } from 'react-native';
 
 import { sessions } from '../../db/database';
 import { formatKilograms, nextSetNumber, parseSetValues, type SessionExercise, type SessionSummary, type SetValues } from '../../domain/sessions';
 import { ActionButton, ActionError, NumericField, Screen, ui } from '../ui';
 import { ExerciseNoteHeader, useExerciseNoteEditor } from './exercise-note-editor';
 import { ExercisePhoto, referenceFor } from './exercise-photos';
+import { elapsedMilliseconds, PlankStopwatch, type StopwatchState } from './plank-stopwatch';
 import { useSessionAction } from './session-actions';
 import { describeSet, resultUnit } from './session-display';
 
@@ -156,17 +157,38 @@ type SetEditorProps = {
   onCancel?: () => void;
 };
 
+const resetStopwatch: StopwatchState = { elapsedMs: 0, startedAt: null };
+
 function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorProps) {
   const { exercise } = entry;
   const reference = referenceFor(exercise);
   const saved = entry.recordedSets.find((set) => set.number === number);
   const previous = entry.previousSets.find((set) => set.number === number);
   const [weight, setWeight] = useState(saved ? formatKilograms(saved.weightG) : reference?.bodyWeight ? '0' : '');
-  const [result, setResult] = useState(saved ? String(saved.result) : '');
+  const [resultInput, setResultInput] = useState<string>();
   const [inputError, setInputError] = useState('');
+  const [stopwatch, setStopwatch] = useState(resetStopwatch);
+  const timing = stopwatch.startedAt !== null;
+  const measuredSeconds = Math.floor(stopwatch.elapsedMs / 1000);
+  const result = resultInput ?? (measuredSeconds > 0 ? String(measuredSeconds) : saved ? String(saved.result) : '');
   const target = entry.min === entry.max ? `${entry.min}` : `${entry.min}–${entry.max}`;
   const weightLabel = reference ? (reference.bodyWeight ? 'Obciążenie (kg)' : 'Obciążenie (kg na hantel)')
     : 'Obciążenie (kg lub kg na hantel)';
+
+  function toggleStopwatch() {
+    const now = Date.now();
+    if (stopwatch.startedAt === null) {
+      Keyboard.dismiss();
+      setStopwatch({ ...stopwatch, startedAt: now });
+    } else {
+      const elapsedMs = elapsedMilliseconds(stopwatch, now);
+      setStopwatch({ elapsedMs, startedAt: null });
+      if (elapsedMs >= 1000) {
+        setResultInput(undefined);
+        setInputError('');
+      }
+    }
+  }
 
   function submit() {
     const values = parseSetValues(weight, result);
@@ -187,24 +209,32 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
         <ActionButton
           label="Użyj poprzedniego wyniku"
           variant="secondary"
-          disabled={busy}
+          disabled={busy || timing}
           onPress={() => {
             setWeight(formatKilograms(previous.weightG));
-            setResult(String(previous.result));
+            setResultInput(String(previous.result));
             setInputError('');
           }}
         />
       )}
       <NumericField label={weightLabel} value={weight} onChangeText={setWeight} inputMode="decimal" editable={!busy} />
+      {exercise.id === 'plank' && exercise.unit === 'seconds' && (
+        <PlankStopwatch
+          stopwatch={stopwatch}
+          disabled={busy}
+          onToggle={toggleStopwatch}
+          onReset={() => setStopwatch(resetStopwatch)}
+        />
+      )}
       <NumericField
         label={exercise.unit === 'seconds' ? 'Czas (sekundy)' : 'Powtórzenia'}
         value={result}
-        onChangeText={setResult}
+        onChangeText={setResultInput}
         inputMode="numeric"
-        editable={!busy}
+        editable={!busy && !timing}
       />
       <ActionError message={inputError || error} />
-      <ActionButton label="Zapisz serię" disabled={busy} onPress={submit} />
+      <ActionButton label="Zapisz serię" disabled={busy || timing} onPress={submit} />
       {onCancel && <ActionButton label="Zamknij edycję" variant="secondary" disabled={busy} onPress={onCancel} />}
     </>
   );
