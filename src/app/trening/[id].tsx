@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { sessions, workouts } from '../../db/database';
 import { AppStatus } from '../../features/app-status';
 import { ActionButton, Screen, ui } from '../../features/ui';
-import { ExercisePhoto, referenceFor } from '../../features/workouts/exercise-photos';
+import { ExerciseDemo } from '../../features/workouts/exercise-demo';
+import { referenceFor } from '../../features/workouts/exercise-photos';
 import { StartWorkout } from '../../features/workouts/session-actions';
 import { useWorkoutData } from '../../features/workouts/use-workout-data';
 
@@ -16,6 +17,7 @@ export default function WorkoutPreviewRoute() {
 
 function WorkoutPreview({ id }: { id: string }) {
   const router = useRouter();
+  const [playingEntry, setPlayingEntry] = useState<string>();
   const load = useCallback(async () => ({ template: await workouts.getTemplate(id), session: await sessions.getActive() }), [id]);
   const { data, failed, retry } = useWorkoutData(load);
 
@@ -46,7 +48,11 @@ function WorkoutPreview({ id }: { id: string }) {
         return (
           <View key={exerciseEntryId} style={ui.card}>
             <Text accessibilityRole="header" style={ui.label}>{exercise.name}</Text>
-            <ExercisePhoto exercise={exercise} />
+            <ExerciseDemo
+              exercise={exercise}
+              playing={playingEntry === exerciseEntryId}
+              onToggle={() => setPlayingEntry((current) => current === exerciseEntryId ? undefined : exerciseEntryId)}
+            />
             <Text style={ui.body}>
               {`Serie: ${sets} · ${range} ${target}${reference?.targetSuffix ? ` ${reference.targetSuffix}` : ''}`}
             </Text>

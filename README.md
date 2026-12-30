@@ -118,7 +118,11 @@ Po podłączeniu i autoryzacji telefonu uruchom `npx.cmd expo run:android --devi
 
 Migracja bazy do wersji 2 dodaje „Trening A” z sześcioma ćwiczeniami oraz „Trening B” z siedmioma. Początkowo każde ćwiczenie ma dwie serie zgodnie z pierwszym tygodniem programu. Zakresy powtórzeń pochodzą z planu, a cel deski to 20–45 sekund. Zdjęcia są lokalnymi zasobami pakietu JavaScript. Powiązanie wykorzystuje identyfikator ćwiczenia, więc zdjęcie zostaje z ćwiczeniem po zmianie kolejności albo dodaniu go do kolejnego szablonu. [Pliki zdjęć](docs/plan-treningowy/zdjecia)
 
-W zakładce **Dzisiaj** lub **Trening** otwórz plan, żeby zobaczyć ćwiczenia, cele i zdjęcia. W **Ustawieniach → Plany treningowe** możesz utworzyć, edytować lub zarchiwizować szablon. Edytor pozwala dodawać własne ćwiczenia i korzystać z istniejących, zmieniać kolejność przyciskami góra/dół oraz ustawiać liczbę serii i zakres celu. Zmiany zapisują się w SQLite i pozostają po ponownym uruchomieniu. Do zmiany liczby serii w kolejnych tygodniach użyj edytora.
+W zakładce **Dzisiaj** lub **Trening** otwórz plan, żeby zobaczyć ćwiczenia, cele i demonstracje ruchu. W **Ustawieniach → Plany treningowe** możesz utworzyć, edytować lub zarchiwizować szablon. Edytor pozwala dodawać własne ćwiczenia i korzystać z istniejących, zmieniać kolejność przyciskami góra/dół oraz ustawiać liczbę serii i zakres celu. Zmiany zapisują się w SQLite i pozostają po ponownym uruchomieniu. Do zmiany liczby serii w kolejnych tygodniach użyj edytora.
+
+W podglądzie planu i przy zapisie serii przycisk **Odtwórz** uruchamia czterosekundową demonstrację. Filmy MP4 są dołączone do aplikacji i odtwarzają się w pętli bez dźwięku. W podglądzie planu można odtwarzać jedno ćwiczenie naraz. Kolor czerwony wskazuje główne obszary pracujących mięśni. [Pliki animacji](assets/exercises)
+
+Model bazowy, szkielet, wagi i modyfikatory sylwetki pochodzą z MakeHuman na licencji CC0. Ruch, wygląd i ujęcia przygotowano dla tej aplikacji. [Model bazowy](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) · [Licencja](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md)
 
 ### Weryfikacja etapu 2
 

@@ -3,7 +3,7 @@
     "name": "Forma RPG",
     "slug": "forma-rpg",
     "scheme": "forma-rpg",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "platforms": [
@@ -12,11 +12,12 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-video"
     ],
     "android": {
       "package": "pl.wojtek.formarpg",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

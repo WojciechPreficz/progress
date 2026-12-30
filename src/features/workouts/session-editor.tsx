@@ -5,7 +5,8 @@ import { sessions } from '../../db/database';
 import { formatKilograms, nextSetNumber, parseSetValues, type SessionExercise, type SessionSummary, type SetValues } from '../../domain/sessions';
 import { ActionButton, ActionError, NumericField, Screen, ui } from '../ui';
 import { ExerciseNoteHeader, useExerciseNoteEditor } from './exercise-note-editor';
-import { ExercisePhoto, referenceFor } from './exercise-photos';
+import { ExerciseDemo } from './exercise-demo';
+import { referenceFor } from './exercise-photos';
 import { elapsedMilliseconds, PlankStopwatch, type StopwatchState } from './plank-stopwatch';
 import { useSessionAction } from './session-actions';
 import { describeSet, resultUnit } from './session-display';
@@ -167,6 +168,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
   const [weight, setWeight] = useState(saved ? formatKilograms(saved.weightG) : reference?.bodyWeight ? '0' : '');
   const [resultInput, setResultInput] = useState<string>();
   const [inputError, setInputError] = useState('');
+  const [playingDemo, setPlayingDemo] = useState(false);
   const [stopwatch, setStopwatch] = useState(resetStopwatch);
   const timing = stopwatch.startedAt !== null;
   const measuredSeconds = Math.floor(stopwatch.elapsedMs / 1000);
@@ -204,7 +206,7 @@ function SetEditor({ entry, number, busy, error, onSave, onCancel }: SetEditorPr
     <>
       <Text style={ui.body}>{`${saved ? 'Edycja serii' : 'Seria'} ${number} z ${entry.sets} · cel ${target} ${resultUnit(exercise)}`}</Text>
       <PreviousWorkout entry={entry} />
-      <ExercisePhoto exercise={exercise} />
+      <ExerciseDemo exercise={exercise} playing={playingDemo} onToggle={() => setPlayingDemo((current) => !current)} />
       {previous && (
         <ActionButton
           label="Użyj poprzedniego wyniku"
